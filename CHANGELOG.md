@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.0.2](https://github.com/MehedisGits/Helm/compare/v1.0.1...v1.0.2) (2026-12-01)
+
+
+### 🔧 Chores
+
+* **deps:** bump flutter_local_notifications from 22.0.0 to 22.0.1 ([b9af118](https://github.com/MehedisGits/Helm/commit/b9af118270dd115fd1f2e82e9acbb3fc92bc3e8e))
+
 ### [1.0.1](https://github.com/MehedisGits/Helm/compare/v0.9.0...v1.0.1) (2026-11-16)
 
 
