@@ -1,9 +1,83 @@
 # Changelog
 
-All notable changes to Helm are documented here.
+All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+### [1.0.2](https://github.com/MehedisGits/Helm/compare/v1.0.1...v1.0.2) (2026-12-01)
+
+
+### 🔧 Chores
+
+* **deps:** bump flutter_local_notifications from 22.0.0 to 22.0.1 ([b9af118](https://github.com/MehedisGits/Helm/commit/b9af118270dd115fd1f2e82e9acbb3fc92bc3e8e))
+
+### [1.0.1](https://github.com/MehedisGits/Helm/compare/v0.9.0...v1.0.1) (2026-11-16)
+
+
+### 🐞 Bug Fixes
+
+* **onboarding:** remove Skip for now button + fix local_auth 3.x API ([bf15ff2](https://github.com/MehedisGits/Helm/commit/bf15ff21a90235574d658e48c226eb47a77b1c15))
+
+
+### 📝 Documentation
+
+* **changelog:** consolidate beta entries into v0.9.0 release ([be37bb7](https://github.com/MehedisGits/Helm/commit/be37bb77a4f19935e7401f782c0a4d7d19c1bad5))
+* **readme:** point badges and clone instructions at this repository ([a8bcf60](https://github.com/MehedisGits/Helm/commit/a8bcf6051669f2f11be2db64e0872ae45cb8c447))
+
+
+### ✅ Tests
+
+* **audit:** use a relative timestamp in the integrity provider test ([9b23ce9](https://github.com/MehedisGits/Helm/commit/9b23ce9de469674123fe040e4ea03fa83d3897d8))
+
+## [0.9.0] — 2026-06-29
+
+### Added
+- **Biometric unlock for PIN screen**: fingerprint/face ID via `local_auth`; opt-in sheet after PIN setup; auto-trigger on PIN screen with manual fallback button
+- `BiometricDataSource`, `BiometricNotifier`, `biometricProvider`, and `unlockViaBiometrics` on `AuthNotifier` — full clean architecture stack
+- Biometric preference persisted to repository and wired into PIN flow
+- Biometric localization strings (en + bn)
+- **History tab — Paper Ledger reskin**: `AuditLogScreen` rebuilt to Paper Ledger standard with date-grouped event cards, tappable before→after detail sheet (`AuditEventDetailSheet`), and ledger integrity strip
+- **Chain re-verification**: `AuditChainService.verifyChain` recomputes SHA-256 over the full event history at read time; `ChainVerification` result surfaced in `LedgerIntegrityStrip`
+- **Paper Ledger widget system**: `HelmLedgerHero`, `HelmLedgerRow`, `HelmNextEventCard`, `LedgerState` — shared ledger primitives used across Dashboard and History tab
+- **Audit presentation utils**: pure helpers `auditIconFor`, `auditColorFor`, `auditEntityLabel`, `auditTitleFor` covering all 6 event types and 5 entity types
+- **History grouping**: date-bucket grouping (Today / This Week / Earlier) with full unit-test coverage
+- `auditIntegrityProvider` — chain integrity verified on History tab open, result shown in `LedgerIntegrityStrip`
+- Fraunces font family (Regular, Medium, SemiBold) added for Paper Ledger display typography
+- Golden baselines for History tab (light + dark)
+- Guest mode: users can skip magic-link identity verification and use the app locally; identity-specific routes (audit log, trace, delete account) are blocked for guests
+- `errorInvalidEmail` localization key in en/bn (324/324 ARB keys); magic-link screen now shows distinct error for malformed email addresses
+- Hive cross-validation for magic-link flag: spoofing SharedPrefs via ADB backup no longer bypasses the identity gate
+
+### Fixed
+- **Security (HIGH)**: H-11, H-21, H-24, H-26, H-29, H-35, H-37–H-41 resolved (Phase 1 S1 audit)
+- **Security (MEDIUM)**: M-13, M-16–M-17, M-26–M-27, M-30–M-33 resolved
+- **Security (LOW)**: L-2, L-4–L-12 resolved
+- **CRITICAL**: base64url token regex now accepts `-` and `_`; prior regex rejected all real Supabase OTP tokens, breaking production auth
+- Onboarding no longer inserts fake "Initial Balance" income entry (C-10)
+- Hardcoded English strings replaced with ARB localization keys (C-9)
+- Settings and History accessible from all 3 tab AppBars
+- Negative amounts (`formatBDT`, `formatUSD`) no longer render as `-,36,000.00`; sign stripped before grouping and restored after
+- `box.get() as bool` crash vector replaced with `== true`; tampered Hive values no longer throw `TypeError` inside `_globalRedirect`
+- `logout()` now clears `magic_link_verified` from Hive and `guest_mode` from SharedPrefs; stale identity state no longer persists across sessions
+- `onAuthenticated` / `onGuest` callbacks typed as `Future<void> Function()`; auth writes awaited before navigation, eliminating silent write failures
+- Dead `guest_mode` Hive write removed from onGuest callback; guest mode is intentionally SharedPrefs-backed
+
+### Changed
+- **Dashboard reskin**: Signal Deck replaced by Paper Ledger widgets (`HelmLedgerHero`, `HelmNextEventCard`); ledger state drives safe/tight/atRisk/empty color logic
+- **Income list screen removed**: standalone income list and pipeline summary deleted; income managed via pipeline and add-income routes
+- Complete UI/UX migration to HelmSpacing, HelmTypography, and HelmColors design tokens across all screens (58 hardcoded radius/spacing values replaced)
+- Currency symbols centralized behind `NumberFormatter.symbolForCode` boundary (7 files)
+- GoRouter magic-link→onboarding redirect loop fixed: early `null` return prevents gate stacking
+- `_identityRoutes` constant introduced for declarative guest route restriction
+- Navigation: `BottomNavigationBar` replacing `HelmNavBar` (3-tab, Material icons)
+- `/settings` and `/trace` re-registered as push-overlay routes
+- Build config: `applicationId com.safetospends.helm`, `minSdk 21`, `targetSdk 35`, Play Store version `1.0.0+1`
+
+### Removed
+- Signal Deck widget family (`HelmSignalHero`, `HelmDecisionDeck`, `HelmFlowRoute`, `HelmSignalHorizon`) and associated tests
+
+### Internal
+- 238 commits since v0.8.0
+- Phase 2 QA gate: GO verdict — all critical flow widget tests passing
+- dart analyze: 0 errors / 0 warnings / 0 infos
 
 ---
 

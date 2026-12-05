@@ -10,10 +10,42 @@
 ///
 /// BDT uses the Indian/Bangladeshi number system:
 ///   - Groups of 3 for the rightmost digits, then groups of 2.
-///   - Prefix: "tk " (lowercase with trailing space).
+///   - Prefix: "৳ " (U+09F3 Bengali Rupee Sign with trailing space).
 ///
 /// USD uses standard Western grouping with "$ " prefix.
 final class NumberFormatter {
+  // ---------------------------------------------------------------------------
+  // Currency boundary — the ONLY place a country-specific symbol may live.
+  //
+  // UI components (input prefixes, inline labels) must resolve symbols through
+  // these helpers rather than hardcoding a glyph. Adding a new currency means
+  // extending [symbolForCode] here — not editing widgets. This keeps Helm's
+  // surfaces global-ready: country assumptions stay behind this boundary.
+  // ---------------------------------------------------------------------------
+
+  /// App default currency code. The single source of the BDT-first assumption.
+  static const String defaultCurrencyCode = 'BDT';
+
+  /// Bare currency symbol for a [currencyCode] (ISO-style: 'BDT', 'USD').
+  ///
+  /// Used for input affordances and inline amount labels. Unknown codes fall
+  /// back to the uppercased code itself so nothing renders as a country glyph
+  /// by accident.
+  static String symbolForCode(String currencyCode) {
+    switch (currencyCode.toUpperCase()) {
+      case 'USD':
+        return r'$';
+      case 'BDT':
+        return '৳';
+      default:
+        return currencyCode.toUpperCase();
+    }
+  }
+
+  /// Prefix form (`symbol + space`) for [TextField.prefixText] / [InputDecoration].
+  static String prefixForCode(String currencyCode) =>
+      '${symbolForCode(currencyCode)} ';
+
   // ---------------------------------------------------------------------------
   // BDT — full form with lakh/crore grouping
   // ---------------------------------------------------------------------------
@@ -21,33 +53,33 @@ final class NumberFormatter {
   /// Formats [amount] as BDT with lakh/crore grouping.
   ///
   /// Examples:
-  ///   formatBDT(36000.0)      → "tk 36,000.00"
-  ///   formatBDT(100000.0)     → "tk 1,00,000.00"
-  ///   formatBDT(10000000.0)   → "tk 1,00,00,000.00"
-  ///   formatBDT(1500000.0)    → "tk 15,00,000.00"
+  ///   formatBDT(36000.0)      → "৳ 36,000.00"
+  ///   formatBDT(100000.0)     → "৳ 1,00,000.00"
+  ///   formatBDT(10000000.0)   → "৳ 1,00,00,000.00"
+  ///   formatBDT(1500000.0)    → "৳ 15,00,000.00"
   static String formatBDT(double amount) {
     final String formatted = _formatBDTInternal(amount, decimals: 2);
-    return 'tk $formatted';
+    return '৳ $formatted';
   }
 
   /// Compact BDT for tight-space contexts (Trust Strip, sub-labels).
   ///
   /// Examples:
-  ///   formatBDTCompact(100000.0)   → "tk 1.00L"
-  ///   formatBDTCompact(10000000.0) → "tk 1.00Cr"
-  ///   formatBDTCompact(36000.0)    → "tk 36,000"
+  ///   formatBDTCompact(100000.0)   → "৳ 1.00L"
+  ///   formatBDTCompact(10000000.0) → "৳ 1.00Cr"
+  ///   formatBDTCompact(36000.0)    → "৳ 36,000"
   static String formatBDTCompact(double amount) {
     if (amount >= 10000000) {
       // Crore threshold: 1,00,00,000
       final double crore = amount / 10000000;
-      return 'tk ${crore.toStringAsFixed(2)}Cr';
+      return '৳ ${crore.toStringAsFixed(2)}Cr';
     } else if (amount >= 100000) {
       // Lakh threshold: 1,00,000
       final double lakh = amount / 100000;
-      return 'tk ${lakh.toStringAsFixed(2)}L';
+      return '৳ ${lakh.toStringAsFixed(2)}L';
     } else {
       // Below 1 lakh — no decimal suffix, just grouping (no decimals for compact)
-      return 'tk ${_formatBDTInternal(amount, decimals: 0)}';
+      return '৳ ${_formatBDTInternal(amount, decimals: 0)}';
     }
   }
 
@@ -71,9 +103,9 @@ final class NumberFormatter {
 
   /// Formats an FX rate for display.
   ///
-  /// Example: formatFXRate(119.66) → "tk 119.66"
+  /// Example: formatFXRate(119.66) → "৳ 119.66"
   static String formatFXRate(double rate) {
-    return 'tk ${rate.toStringAsFixed(2)}';
+    return '৳ ${rate.toStringAsFixed(2)}';
   }
 
   // ---------------------------------------------------------------------------
@@ -82,14 +114,16 @@ final class NumberFormatter {
 
   /// Parses a formatted BDT string back to a [double].
   ///
-  /// Strips "tk ", all commas, and "L"/"Cr" suffixes before parsing.
-  /// Returns null if parsing fails.
+  /// Strips "৳ " (or legacy "tk "), all commas, and "L"/"Cr" suffixes before
+  /// parsing. Returns null if parsing fails.
   static double? parseBDT(String formatted) {
     try {
       String s = formatted.trim();
 
-      // Remove prefix
-      if (s.startsWith('tk ')) {
+      // Remove prefix — support both current (৳ ) and legacy (tk ) formats.
+      if (s.startsWith('৳ ')) {
+        s = s.substring(2);
+      } else if (s.startsWith('tk ')) {
         s = s.substring(3);
       }
 
@@ -143,13 +177,13 @@ final class NumberFormatter {
   ///   - 1,00,000–99,99,999: lakh grouping (e.g., "1,00,000")
   ///   - >= 1,00,00,000: crore grouping (e.g., "1,00,00,000")
   static String _applyBDTGrouping(String digits) {
-    if (digits.length <= 3) return digits;
+    final bool negative = digits.startsWith('-');
+    final String abs = negative ? digits.substring(1) : digits;
+    if (abs.length <= 3) return negative ? '-$abs' : abs;
 
-    // The rightmost 3 digits are always a group
-    final String last3 = digits.substring(digits.length - 3);
-    String remaining = digits.substring(0, digits.length - 3);
+    final String last3 = abs.substring(abs.length - 3);
+    String remaining = abs.substring(0, abs.length - 3);
 
-    // Remaining digits are grouped in pairs from the right
     final List<String> groups = [];
     while (remaining.length > 2) {
       groups.insert(0, remaining.substring(remaining.length - 2));
@@ -159,7 +193,8 @@ final class NumberFormatter {
       groups.insert(0, remaining);
     }
 
-    return '${groups.join(',')},$last3';
+    final String grouped = '${groups.join(',')},$last3';
+    return negative ? '-$grouped' : grouped;
   }
 
   /// Formats [amount] using Western 3-digit grouping.
@@ -179,10 +214,12 @@ final class NumberFormatter {
 
   /// Applies Western 3-digit comma grouping to an integer string.
   static String _applyWesternGrouping(String digits) {
-    if (digits.length <= 3) return digits;
+    final bool negative = digits.startsWith('-');
+    final String abs = negative ? digits.substring(1) : digits;
+    if (abs.length <= 3) return negative ? '-$abs' : abs;
 
     final List<String> groups = [];
-    String remaining = digits;
+    String remaining = abs;
     while (remaining.length > 3) {
       groups.insert(0, remaining.substring(remaining.length - 3));
       remaining = remaining.substring(0, remaining.length - 3);
@@ -190,6 +227,7 @@ final class NumberFormatter {
     if (remaining.isNotEmpty) {
       groups.insert(0, remaining);
     }
-    return groups.join(',');
+    final String grouped = groups.join(',');
+    return negative ? '-$grouped' : grouped;
   }
 }

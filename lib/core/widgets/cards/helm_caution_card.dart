@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:helm/core/themes/helm_colors.dart';
 import 'package:helm/core/themes/helm_spacing.dart';
 import 'package:helm/core/themes/helm_typography.dart';
+import 'package:helm/l10n/app_localization.dart';
 
 class HelmCautionCard extends StatelessWidget {
   final Widget child;
@@ -55,37 +56,44 @@ class HelmCautionCard extends StatelessWidget {
       bottom: BorderSide(color: colors.divider, width: HelmSpacing.cardBorder),
     );
 
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: borderRadius,
-          border: border,
-        ),
-        child: Padding(
-          // Extra s2 (8pt) on the left to visually clear the rail.
-          padding: const EdgeInsets.only(
-            left: HelmSpacing.s4 + HelmSpacing.s2,
-            right: HelmSpacing.s4,
-            top: HelmSpacing.s4,
-            bottom: HelmSpacing.s4,
+    final severityWord =
+        isCritical ? context.l10n.cautionCritical : context.l10n.cautionWarning;
+    return Semantics(
+      label: '$severityWord notice'
+          '${title != null ? ": $title" : ""}',
+      container: true,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: borderRadius,
+            border: border,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (title != null) ...[
-                Text(
-                  title!,
-                  style: typography.headingSm.copyWith(
-                    color: colors.inkPrimary,
+          child: Padding(
+            // Extra s2 (8pt) on the left to visually clear the rail.
+            padding: const EdgeInsets.only(
+              left: HelmSpacing.s4 + HelmSpacing.s2,
+              right: HelmSpacing.s4,
+              top: HelmSpacing.s4,
+              bottom: HelmSpacing.s4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (title != null) ...[
+                  Text(
+                    title!,
+                    style: typography.headingSm.copyWith(
+                      color: colors.inkPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: HelmSpacing.s3),
+                  const SizedBox(height: HelmSpacing.s3),
+                ],
+                child,
               ],
-              child,
-            ],
+            ),
           ),
         ),
       ),

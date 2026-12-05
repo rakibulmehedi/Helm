@@ -194,7 +194,7 @@
 
 ## Sprint S1 Exit Gates
 - [ ] `dart analyze` 0/0/0
-- [ ] All 210+ existing tests pass (no regression)
+- [ ] All 325+ existing tests pass (no regression)
 - [ ] New security tests: ~40 (auth brute-force, CSV injection, type confusion, race)
 - [ ] Hive encryption enabled with platform keystore
 - [ ] Android release signing configured (human)
@@ -208,6 +208,24 @@
 ---
 
 ## Recently Completed
+
+**Sub-Project B: History Tab Paper Ledger + Trust Layer Surfacing** ✅ [2026-06-21] — `dart analyze` 0/0/0, 444 pass / 1 skip (non-golden) (branch: `paper-ledger-reskin`)
+- [x] Task 1–9 (implementation commits 449fb56..b19a28f): `AuditLogScreen` reskinned to Paper Ledger (canvas appbar, date-grouped tappable cards, themed loading/error/empty). Per-event detail sheet with description, before→after diff, record hash. `AuditChainService.verifyChain()`, `auditIntegrityProvider`, `LedgerIntegrityStrip` (verify-on-open tamper-evidence). Retention footer. Dark-mode goldens (2 new).
+- [x] Task 10 (docs): recorded Decision 041, updated `DECISION_LOG.md`, `PROJECT_STATE.md`, `TASKS.md`, verified `ROADMAP.md`
+- See `docs/tracking/DECISION_LOG.md` Decision 041
+- See `docs/superpowers/plans/2026-06-21-history-tab-paper-ledger-trust.md`
+
+**Income View Consolidation — Decision 040** ✅ [2026-06-21] — `dart analyze` 0/0/0, 422 tests pass (1 skipped) (branch: `paper-ledger-reskin`)
+- [x] Task 1 (c22cffc): deleted orphaned `IncomePipelineSummary` widget
+- [x] Task 2 (dd44f56): removed `/income` GoRoute, `IncomeListScreen`, `RouteNames.income`; added permanent guard test (`test/config/router/income_route_removed_test.dart`)
+- [x] Task 3 (8d12cd2): removed 15 income-list-only l10n keys from en/bn ARB files + regenerated
+- [x] Task 4: recorded Decision 040, updated `PROJECT_STATE.md` + `TASKS.md`
+- See `docs/tracking/DECISION_LOG.md` Decision 040
+
+**UI/UX Migration — P6 Final Coherence** ✅ [2026-06-20] — `dart analyze` 0/0/0, 325/325 tests pass (branch: `feat/ui-ux-migration`)
+- [x] P6a: Currency symbol centralization (`NumberFormatter.symbolForCode/prefixForCode/defaultCurrencyCode`) — 7 hardcoded `৳` across 6 files eliminated (commit `7abc03d`)
+- [x] P6b: Typography token purity (3 screens) — 5 raw `TextStyle(...)` replaced with `HelmTypography` tokens in audit_log, sts_settings, add_income (commit `2add3fc`)
+- Prior phases P1–P5c complete: deprecated API removal, HelmLocaleText + ARB infra (320 keys), Dashboard Reality Stack, income/pipeline localization, settings/onboarding/auth/transaction/export screen migration, full 320/320 en/bn localization pass
 
 **Sprint S1-W4 — Security Hardening (6 phases)** ✅ [2026-06-14] — `dart analyze` 0 issues, 251/251 tests pass
 - 4A Secret Hygiene: `.gitignore`, release workflow email, agent docs
@@ -401,12 +419,21 @@ See `docs/planning/TDD_DISPATCH_PHASE_6_V2_FEATURES.md`
 
 ## Backlog (Post-Beta / Deferred)
 
+### Nav Reskin — Follow-ups (filed 2026-06-21)
+- [ ] Reskin `AddTransactionScreen` — replace legacy "cash out" language (UX-P5), align to Spend framing ("Add a payment"), reconsider `categoryId` exposure per Final Doctrine.
+- [ ] App-wide Lucide migration — migrate remaining ~24 Material-icon files to `HelmIcon`/`LucideIcons`.
+- [ ] Route de-duplication — collapse `/settings` vs `/sts-settings`.
+- [ ] Behavioral widget tests for Dashboard gear + Pipeline audit link once Dashboard initState (AR-P1) and income provider gain test seams.
+
 - [ ] Virtual Wallets (V1 — after beta clears)
 - [ ] Tax reserve (V2)
 - [ ] Invoice-Lite (V2)
 - [ ] Multi-currency conversion (V1)
 - [ ] Supabase sync (V1+)
 - [ ] Push notifications (V1 transactional only)
+- [ ] CHORE: Token reference cleanup — 58 `BorderRadius.circular(N)` + 8 `EdgeInsets.all(N)` use correct pixel values but not token constant names (non-blocking)
+- [ ] CHORE: Expand golden tests to onboarding, income form, STS settings (currently 1 screen — dashboard only)
+- [ ] FUTURE: Extend `NumberFormatter.symbolForCode` with EUR/SGD/GBP before Experiment 16.1 prototypes (requires founder ratification)
 
 ## Killed (Per Doctrine)
 

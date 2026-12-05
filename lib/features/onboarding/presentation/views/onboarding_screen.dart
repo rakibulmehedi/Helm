@@ -37,6 +37,7 @@ import 'package:helm/features/income/presentation/providers/income_providers.dar
 import 'package:helm/features/safe_to_spend/domain/entities/fixed_cost_entry.dart';
 import 'package:helm/core/analytics/analytics_service.dart';
 import 'package:helm/core/analytics/event_registry.dart';
+import 'package:helm/l10n/app_localization.dart';
 import 'package:helm/features/safe_to_spend/presentation/providers/safe_to_spend_providers.dart';
 import 'package:helm/features/settings/presentation/views/cadence_preference_sheet.dart';
 
@@ -61,6 +62,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _pageController = PageController();
   int _currentStep = 0;
   OnboardingDraft _draft = const OnboardingDraft();
+
+  @override
+  void initState() {
+    super.initState();
+    // H-21: If onboarding was already completed, skip straight to home.
+    // Guards against re-running onboarding on back-navigation after completion.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (SharedPrefServices.getOnboardingCompleted()) {
+        context.go(RouteNames.home);
+      }
+    });
+  }
 
   void _goToStep(int step) {
     setState(() => _currentStep = step);
@@ -115,26 +129,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final stsNotifier = ref.read(stsSettingsProvider.notifier);
     await stsNotifier.updateBufferPercent(_draft.bufferPercent.toDouble());
 
-    // Auto-create initial balance as a received income entry so it appears
-    // in the Income pipeline dashboard and Safe-to-Spend calculation.
-    if (_draft.liquidBalanceBdt > 0) {
-      final now = DateTime.now();
-      final initialBalanceEntry = IncomeEntryEntity(
-        id: IdGenerator.uniqueId(),
-        clientName: 'Initial Balance',
-        projectName: 'Starting cash from onboarding',
-        amount: _draft.liquidBalanceBdt,
-        currency: 'BDT',
-        status: IncomeStatus.received,
-        expectedDate: now,
-        receivedDate: now,
-        createdAt: now,
-        updatedAt: now,
-        notes: 'Liquid balance set during onboarding',
-      );
-      await ref.read(incomeNotifierProvider.notifier).addIncome(initialBalanceEntry);
-    }
-
     await SharedPrefServices.setOnboardingCompleted(true);
     ref.read(analyticsProvider).trackEvent(BoundaryEvents.onboardingCompleted);
     if (mounted) {
@@ -171,7 +165,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
           Expanded(
             child: Semantics(
-              label: 'Onboarding step ${_currentStep + 1} of 6',
+              label: context.l10n.onboardingStepOf(_currentStep + 1, 6),
               child: PageView(
                 controller: _pageController,
                 physics: const NeverScrollableScrollPhysics(),
@@ -233,7 +227,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   // Step 5 — First pipeline entry (optional, M5)
                   FirstPipelinePage(
                     onAddEntry: (entry) => _addPipelineEntryAndComplete(entry),
-                    onSkip: () => _completeOnboarding(),
                   ),
                 ],
               ),

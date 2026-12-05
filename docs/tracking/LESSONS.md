@@ -386,3 +386,23 @@ Creating `lib/features/dashboard/domain/affirmation.dart` (a 40-line file with n
 **Bug**: Back button using `context.pop()` could fail in edge cases with GoRouter (navigation context invalid, route stack edge cases, iOS swipe conflicts).
 **Fix**: Wrapped AddIncomeScreen in `PopScope` with `canPop: true` and `onPopInvokedWithResult` fallback for robustness.
 **Lesson**: For modal routes and screens that need reliable back navigation, always wrap in `PopScope` rather than relying solely on `IconButton.context.pop()`.
+
+### 33. Currency glyphs hardcoded in widget code block global readiness
+**Bug**: 7 hardcoded `৳` symbols across 6 feature screens (add_transaction, sts_settings, buffer_comfort_page, first_pipeline_page, liquid_balance_page, fixed_costs_page). One file had already grown a `_currency == 'BDT' ? '৳' : '\$'` ternary.
+**Root Cause**: No explicit boundary rule for where currency symbols may live. Each screen author independently hardcoded the current default.
+**Fix**: Added `symbolForCode(code)`, `prefixForCode(code)`, `defaultCurrencyCode` to `NumberFormatter` as the single global-readiness firewall. All widget code now calls the boundary; only `number_formatter.dart` holds glyphs.
+**Lesson**: Any value that must change when targeting a new country/currency must live behind a single named boundary. Widgets that independently hold country assumptions become a multi-file migration every time scope expands.
+
+### 34. Material system-widget sizing contracts override design token requirements
+**Bug**: Found `TextStyle(fontSize: 10)` inside a Material `Badge` label — flagged as raw TextStyle violation.
+**Root Cause**: HelmTypography's smallest token (labelSm) is 11pt. Badge uses 10pt per Material spec. Naively replacing with labelSm would break badge proportions.
+**Fix**: Retained `TextStyle(fontSize: 10)` as a documented intentional exception. Added to violation-scan documentation: Material system-widget sizing is exempt from HelmTypography token requirements.
+**Lesson**: Design token systems apply to product UI. System widgets (Badge, Chip, Dialog) have their own sizing contracts from the framework. Know the difference before replacing a raw TextStyle — sometimes the raw value IS the correct value.
+
+### 35. Retention pruning and hash-chain verification must agree on the genesis point
+**Bug** (latent; found in final review of the History-tab sub-project, Decision 041): `AuditChainService.verifyChain` always re-bases the chain from `previousHash = ''` over whatever events it receives. But `AuditLocalDataSourceImpl._pruneOldEvents` deletes events older than `kAuditRetentionDays` (90 days) from the events box without touching the chain box. After the first prune, the oldest *surviving* event's stored hash was originally computed by chaining off a now-deleted predecessor, so the recompute diverges and `verifyChain` returns `isIntact: false` forever — a permanent **false** "Integrity issue detected" on a perfectly honest ledger.
+**Why isolation testing missed it**: `verifyChain` was only ever tested on chains built and verified in full; prune and verify were never exercised together. The sub-project spec even listed "no change to retention policy" as a *safety* property — but safety actually required the two subsystems to agree on the chain's start point, and they don't.
+**Direction matters**: this is a false *alarm*, not a false *verified* — the "never show false verified" constraint still holds. But crying wolf erodes exactly the trust the integrity strip exists to build.
+**Status**: Not fixed in Decision 041 — the fix touches the audit-write/retention path and the canonical chain, both explicit Non-Goals of that sub-project. Cannot fire within the closed-beta horizon (needs 90 days of real install history). Tracked for Chief Architect direction.
+**Fix (when approved)**: on prune, re-base the chain — recompute the oldest survivor's hash from `previousHash = ''` and rewrite forward — or store an explicit "chain start" marker that `verifyChain` honors instead of hardcoding `''`. Add a regression test: append beyond the retention window, prune, then assert `verifyChain` is still `isIntact`.
+**Lesson**: When two subsystems share an invariant (here: "the chain's genesis is the oldest record"), a deletion in one silently violates the other. Any retention/GC that removes the tail of a hash chain, linked list, or running aggregate must update everything that assumes a fixed start point — and the interaction needs a test that exercises both together, not each in isolation.

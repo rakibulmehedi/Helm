@@ -8,12 +8,12 @@
 import 'package:flutter/material.dart';
 
 import 'package:helm/core/themes/helm_colors.dart';
-import 'package:helm/core/themes/helm_signal_theme.dart';
 import 'package:helm/core/themes/helm_spacing.dart';
 import 'package:helm/core/themes/helm_typography.dart';
 import 'package:helm/core/themes/helm_motion.dart';
 import 'package:helm/core/widgets/helm_amount.dart';
 import 'package:helm/features/safe_to_spend/domain/entities/safe_to_spend_result.dart';
+import 'package:helm/l10n/app_localization.dart';
 
 // ---------------------------------------------------------------------------
 // Data model for a single trace line
@@ -66,12 +66,14 @@ class HelmCalculationTrace extends StatefulWidget {
 class _HelmCalculationTraceState extends State<HelmCalculationTrace>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final List<_TraceLine> _lines;
+  late final int _lineCount;
+  late List<_TraceLine> _lines;
 
   @override
   void initState() {
     super.initState();
-    _lines = _buildLines(widget.result);
+    _lineCount = _countLines(widget.result);
+    _lines = [];
 
     _controller = AnimationController(
       vsync: this,
@@ -83,6 +85,9 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_lines.isEmpty) {
+      _lines = _buildLines(widget.result, context.l10n);
+    }
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     if (reduceMotion) {
       _controller.value = 1.0;
@@ -97,44 +102,53 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
     super.dispose();
   }
 
+  // Count lines without labels (for animation timing in initState).
+  int _countLines(SafeToSpendResult r) {
+    int count = 4; // received, cashout, liquid, safe-to-spend always present
+    if (r.taxReserve > 0) count++;
+    if (r.fixedCostsDue > 0) count++;
+    if (r.anxietyBuffer > 0) count++;
+    return count;
+  }
+
   // Build ordered list of trace lines, omitting zero-value deductions.
-  List<_TraceLine> _buildLines(SafeToSpendResult r) {
+  List<_TraceLine> _buildLines(SafeToSpendResult r, AppLocalizations l10n) {
     final lines = <_TraceLine>[
       _TraceLine(
-        label: '+ Received income',
+        label: l10n.calcTraceReceivedIncome,
         amount: r.totalReceivedIncomeBdt,
         sign: _LineSign.positive,
       ),
       _TraceLine(
-        label: '− Cash out',
+        label: l10n.calcTraceCashOut,
         amount: r.totalExpenses,
         sign: _LineSign.negative,
       ),
       _TraceLine(
-        label: '= Liquid BDT',
+        label: l10n.calcTraceLiquidBdt,
         amount: r.liquidCash,
         sign: _LineSign.result,
       ),
       if (r.taxReserve > 0)
         _TraceLine(
-          label: '− Tax reserve (hold)',
+          label: l10n.calcTraceTaxReserve,
           amount: r.taxReserve,
           sign: _LineSign.negative,
         ),
       if (r.fixedCostsDue > 0)
         _TraceLine(
-          label: '− Fixed costs due',
+          label: l10n.calcTraceFixedCosts,
           amount: r.fixedCostsDue,
           sign: _LineSign.negative,
         ),
       if (r.anxietyBuffer > 0)
         _TraceLine(
-          label: '− Safety buffer',
+          label: l10n.calcTraceSafetyBuffer,
           amount: r.anxietyBuffer,
           sign: _LineSign.negative,
         ),
       _TraceLine(
-        label: '= Safe-to-Spend',
+        label: l10n.calcTraceSafeToSpend,
         amount: r.safeToSpend,
         sign: _LineSign.result,
         isFinal: true,
@@ -147,7 +161,7 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
   Animation<double> _fadeFor(int index) {
     final totalMs =
         HelmMotion.medium.inMilliseconds +
-        HelmMotion.drawerRowStagger.inMilliseconds * _lines.length;
+        HelmMotion.drawerRowStagger.inMilliseconds * _lineCount;
 
     final startMs = HelmMotion.drawerRowStagger.inMilliseconds * index;
     final endMs = startMs + HelmMotion.base.inMilliseconds;
@@ -177,12 +191,18 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
       builder: (context, scrollController) {
         return Container(
           key: const Key('signal_trace_sheet'),
-          decoration: const BoxDecoration(
-            color: HelmSignalTheme.signalDeck,
-            borderRadius: BorderRadius.vertical(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: const BorderRadius.vertical(
               top: Radius.circular(HelmSpacing.sheetTopRadius),
             ),
-            boxShadow: [HelmSignalTheme.floatingSheetShadow],
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x22000000),
+                offset: Offset(0, -8),
+                blurRadius: 32,
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -195,7 +215,7 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: HelmSignalTheme.signalInkMuted,
+                      color: colors.inkTertiary,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -214,16 +234,16 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'How we calculated this',
+                      context.l10n.calcTraceTitle,
                       style: typography.headingMd.copyWith(
-                        color: HelmSignalTheme.signalInkPrimary,
+                        color: colors.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: HelmSpacing.s1),
                     Text(
-                      'Tap any line to learn more',
+                      context.l10n.calcTraceSubtitle,
                       style: typography.labelSm.copyWith(
-                        color: HelmSignalTheme.signalInkMuted,
+                        color: colors.inkTertiary,
                       ),
                     ),
                   ],
@@ -234,7 +254,7 @@ class _HelmCalculationTraceState extends State<HelmCalculationTrace>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: HelmSpacing.s4),
                 child: Divider(
-                  color: HelmSignalTheme.signalInkMuted,
+                  color: colors.divider,
                   height: HelmSpacing.s4,
                 ),
               ),
@@ -296,23 +316,14 @@ class _TraceLineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFinal = line.isFinal;
-    final amountTheme = Theme.of(context).copyWith(
-      extensions: <ThemeExtension<dynamic>>[
-        colors.copyWith(
-          inkPrimary: HelmSignalTheme.signalInkPrimary,
-          inkTertiary: HelmSignalTheme.signalInkMuted,
-        ),
-        typography,
-      ],
-    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Divider above final row
+        // Divider above final row — terracotta accent
         if (isFinal)
-          const Divider(
-            color: HelmSignalTheme.signalGlow,
+          Divider(
+            color: colors.interactive,
             height: HelmSpacing.s4,
           ),
 
@@ -329,22 +340,19 @@ class _TraceLineRow extends StatelessWidget {
                   line.label,
                   style: isFinal
                       ? typography.headingSm.copyWith(
-                          color: HelmSignalTheme.signalInkPrimary,
+                          color: colors.inkPrimary,
                         )
                       : typography.bodyMd.copyWith(
-                          color: HelmSignalTheme.signalInkSecondary,
+                          color: colors.inkSecondary,
                         ),
                 ),
               ),
 
               // Amount
-              Theme(
-                data: amountTheme,
-                child: HelmAmount(
-                  amount: line.amount,
-                  size: isFinal ? AmountSize.lg : AmountSize.md,
-                  semanticLabel: '${line.label}: ${line.amount}',
-                ),
+              HelmAmount(
+                amount: line.amount,
+                size: isFinal ? AmountSize.lg : AmountSize.md,
+                semanticLabel: '${line.label}: ${line.amount}',
               ),
             ],
           ),

@@ -8,14 +8,19 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:helm/core/constants/app_box_names.dart';
 import 'package:helm/core/utils/input_validator.dart';
 import 'package:helm/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:helm/features/auth/data/datasources/biometric_datasource.dart';
 import 'package:helm/features/auth/data/models/session_model.dart';
 import 'package:helm/features/auth/domain/entities/session_entity.dart';
 import 'package:helm/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
+  final BiometricDataSource biometricDataSource;
 
-  AuthRepositoryImpl({required this.remoteDataSource});
+  AuthRepositoryImpl({
+    required this.remoteDataSource,
+    BiometricDataSource? biometricDataSource,
+  }) : biometricDataSource = biometricDataSource ?? BiometricDataSource();
 
   // ── Session persistence key ─────────────────────────────────────────────
 
@@ -74,24 +79,18 @@ class AuthRepositoryImpl implements AuthRepository {
   // ── Biometric ───────────────────────────────────────────────────────────
 
   @override
-  Future<bool> isBiometricAvailable() async {
-    // local_auth package pending Chief Architect approval.
-    // Returns false by default — PIN is the fallback.
-    return false;
-  }
+  Future<bool> isBiometricAvailable() => biometricDataSource.isAvailable();
 
   @override
-  Future<bool> authenticateWithBiometrics() async {
-    // local_auth package pending Chief Architect approval.
-    return false;
-  }
+  Future<bool> authenticateWithBiometrics() =>
+      biometricDataSource.authenticate('Unlock Helm');
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
   bool _isValidToken(String token) {
-    // Match the mock datasource's 32-character cryptographically random token.
-    // Production backends may use longer base64url tokens.
+    // Supabase magic-link tokens are base64url-encoded and include - and _.
+    // Minimum 32 chars; real OTP tokens are typically 64+ chars.
     if (token.length < 32) return false;
-    return RegExp(r'^[A-Za-z0-9]+$').hasMatch(token);
+    return RegExp(r'^[A-Za-z0-9\-_]+$').hasMatch(token);
   }
 }

@@ -28,8 +28,15 @@
 - branded app icon (June 2026: VISR-029 ledger-rail + BDT mark, deep teal/warm-white master source, Android adaptive + Android/iOS/macOS/web raster sets)
 - UX gap improvements phase 2 (June 2026: 13 UX improvements across 11 files — haptics, floating tooltip, page entry animations, semantics, zero-state reask animation, responsive layout, error iconography, empty states, shimmer skeleton system, IncomePattern.none enum + onboarding skip button (temp — remove before release))
 - **security hardening S1-W5 complete** (June 2026: Waves 4-6 continuation — state-machine enforcement, fixed-cost integrity, consecutive-day streak, navigation/race guards, notification lock-screen privacy, export double-submit, SDK constraint pinned, calculator/STS hardening; `dart analyze` 0 issues, 282 tests pass)
-- **Signal Deck UI shell merged** (June 2026: Signal Hero, Signal Horizon, Decision Deck, Flow route, calculation trace sheet, dashboard home, shell nav, confirm haptics; `dart analyze` 0 issues, `flutter test` 307/307 pass)
+- **Signal Deck UI shell merged** (June 2026: Signal Hero, Signal Horizon, Decision Deck, Flow route, calculation trace sheet, dashboard home, shell nav, confirm haptics; `dart analyze` 0 issues, `flutter test` 307/307 pass) — **SUPERSEDED by Paper Ledger (Decision 039, 2026-06-21)**
+- **Paper Ledger visual reskin complete** (2026-06-21: warm paper `#F3ECE0`/espresso `#1E1813` dual mode, terracotta `#C2603F`, Fraunces display, HelmLedgerHero/HelmNextEventCard/LedgerState widgets, Signal Deck code fully deleted, 4-tab nav (Home/Pipeline/History/Settings), dark-mode goldens; `dart analyze` 0/0/0, 372 tests pass)
 - **release APK optimized** (June 2026: APK shrunk 57→20.8MB via `--tree-shake-icons` + arm64-only target; APK signature verification added; SSL pinning infrastructure created; KGP deprecation warning acknowledged as unfixable without Flutter SDK upgrade; `dart analyze` 0 warnings/errors, build clean)
+- **UI/UX migration complete** (2026-06-20, branch `feat/ui-ux-migration`: all deprecated Flutter APIs removed (`withOpacity` → `withValues`, legacy ThemeExtension patterns); HelmColors ThemeExtension, HelmSpacing, HelmTypography token system fully operational; HelmAmount widget, HelmCalculationTrace, NumberFormatter (lakh/crore BDT + USD); currency symbol boundary (`symbolForCode`/`prefixForCode`/`defaultCurrencyCode`); 5 remaining raw TextStyle usages replaced with HelmTypography tokens; Reality Stack dashboard with S2S hero, 4 tiers, calculation trace, analytics; 19 GoRoute declarations, 21 route-name constants; en/bn 320/320 ARB keys, parity complete; `dart analyze` 0/0/0, 325 tests pass)
+- **global product blueprint committed** (2026-06-20, commit `74cfb11`: 28-section synthesis, decision-grade — prototype/pilot work NOT authorized pending founder ratification)
+- **Experiment 16.1 falsification protocol committed** (2026-06-20, commit `3081bfd`: 3-variant temporal S2S protocol, n=12 cohort — awaiting founder authorization before prototype phase begins)
+- **income view consolidated onto Pipeline tab** (2026-06-21, Decision 040: `IncomeListScreen` + `IncomePipelineSummary` + `/income` route + `RouteNames.income` deleted; 15 orphaned l10n strings removed; 757-line file-limit violation cleared; `PipelineScreen` is now the single income view; permanent guard test at `test/config/router/income_route_removed_test.dart`; `dart analyze` 0/0/0, 422 tests pass (1 skipped))
+- **History tab brought to Paper Ledger + Trust Layer surfaced** (2026-06-21, Decision 041: `AuditLogScreen` reskinned to Paper Ledger idiom (canvas appbar, date-grouped tappable cards, themed states). Per-event detail sheet exposes description + before→after diff + record hash (previously discarded). `AuditChainService.verifyChain()` added; `auditIntegrityProvider` + `LedgerIntegrityStrip` surface verify-on-open tamper-evidence for first time. Retention footer driven by `kAuditRetentionDays`. Filters/search/pull-to-refresh/tap-to-re-verify deferred. Dark-mode goldens added. `dart analyze` 0/0/0, 444 pass / 1 skip (non-golden))
+- **Nav reskin + Spend tab complete** (2026-06-21, Decision 042: 3-tab `HelmNavBar` (Home/Pipeline/Spend) replaces 4-tab `BottomNavigationBar`; Settings demoted to Dashboard AppBar gear; History demoted to Pipeline AppBar guest-gated link; `SpendScreen` added as doctrine-safe outflow view (money already paid, no categories/charts/budgets); new widgets: `HelmIcon` (VIS-041, `HelmIconSize` enum), `HelmNavBar` (VIS-024 18×2pt underline, VIS-013 56pt height); dependency: `lucide_icons_flutter 3.1.14+2`; `dart analyze` 0/0/0, 486 pass / 1 skip (non-golden), 29 golden tests pass)
 
 ## 2. Frozen Systems
 *(Do NOT heavily refactor without explicit approval)*
@@ -40,8 +47,11 @@
 
 ## 3. Readiness Status
 
-**Current Verdict: S1-W6 — QA PRE-RELEASE FIXES (2026-06-15)**
-- **QA Gate Execution**: 10 gates run against release APK on physical device. 6 failed, 3 conditional pass, 1 pass. **Release Verdict: NO GO.** 9 findings (2 BLOCKER, 4 HIGH, 2 MEDIUM, 1 LOW).
+**Current Verdict: UI/UX MIGRATION COMPLETE (2026-06-20)**
+- **UI/UX migration phases P1–P6 complete** — all deprecated APIs removed, design-system token system (HelmColors, HelmSpacing, HelmTypography) fully operational, currency boundary and typography token purity achieved. `dart analyze` 0/0/0, 325/325 tests pass.
+- **Remaining tech debt (non-blocking, documented)**: 58 `BorderRadius.circular(N)` and 8 `EdgeInsets.all(N)` use correct pixel values but reference raw literals instead of token constants. No behavior impact.
+- **Localization**: en/bn 320/320 ARB keys, full parity — zero gap.
+- **QA Gate Execution** (prior, 2026-06-15): 10 gates run against release APK on physical device. 6 failed, 3 conditional pass, 1 pass. **Release Verdict: NO GO.** 9 findings (2 BLOCKER, 4 HIGH, 2 MEDIUM, 1 LOW).
 - **Fix Dispatch**: `docs/planning/QA_FIX_DISPATCH.md` — 9 fixes across 12 files + 7 font assets. Execution order: BLOCKERs → HIGHs → MEDIUM/LOW.
 - **S1-W5 complete** (2026-06-14) — State-machine enforcement, fixed-cost integrity, consecutive-day streak, navigation/race guards, notification lock-screen privacy, export double-submit, SDK constraint pinned, calculator/STS hardening. `dart analyze` 0 issues, 282 tests pass.
 - **S1-W4 complete** (2026-06-14) — Secret hygiene, platform hardening, trust-layer bugs, crypto/storage, input validation/sanitization, audit log hardening, lint sweep. `dart analyze` 0 issues, 251 tests pass.
@@ -99,6 +109,7 @@ All phases through S1-W4 complete. See CURRENT_SPRINT.md for detailed sprint rec
 | A1–A4 (Alpha) | ✅ DONE | All blockers resolved, 104 tests |
 | Phase 1–4 (Behavioral/Auth) | ✅ DONE | 210 tests, 0/0/0 analyze |
 | S1-W4 (Security) | ✅ DONE | 251 tests, platform/crypto/input hardened |
+| UI/UX Migration P1–P6 | ✅ DONE | 325 tests, 0/0/0 analyze, 320/320 ARB keys |
 
 ## 5b. D1 Trust Layer — COMPLETE (2026-06-06)
 

@@ -1,5 +1,7 @@
 # HELM — Product Roadmap
 
+> **Paused (2026-12-05).** No active development; see `docs/tracking/DECISION_LOG.md` § Decision 043.
+
 > Living document tracking completed phases, current state, and planned work.
 > Updated after each phase completion.
 
@@ -10,14 +12,34 @@
 > Reference: `docs/planning/100_PERCENT_MASTER_PLAN.md` — canonical 6-phase plan
 > Reference: `docs/planning/COMPREHENSIVE_IMPLEMENTATION_PLAN.md` — execution plan with VCI infra, risk register, dependency graph
 > **Security Audit:** `.commandcode/adversarial_audit_report.md` — 97 findings (17 CRITICAL, 35 HIGH, 33 MEDIUM, 12 LOW)
-> Status: **Sprint S1 (Security Hardening) ACTIVE. Phases 1-4 complete. A5 parallel.**
+> Status: **UI/UX Migration (P1–P6) COMPLETE (2026-06-20). Sprint S1 security hardening prior. Phases 1-4 complete. A5 parallel.**
 > Target: Behavioral 90/100, UI/UX 93/100, Trust Layer 33/35
 > TDD Dispatch: per-phase plans in `docs/planning/TDD_DISPATCH_PHASE_*.md` + `TDD_DISPATCH_SPRINT_S1_SECURITY_HARDENING.md`
+
+### UI/UX Migration — P1–P6 (✅ COMPLETE) [2026-06-20, branch `feat/ui-ux-migration`]
+- All deprecated Flutter APIs removed (`withOpacity` → `withValues`, legacy ThemeExtension patterns)
+- HelmColors ThemeExtension, HelmSpacing, HelmTypography token system fully operational
+- HelmAmount widget, HelmCalculationTrace, NumberFormatter (lakh/crore BDT + USD formatting)
+- Currency symbol boundary: `NumberFormatter.symbolForCode` / `prefixForCode` / `defaultCurrencyCode` (commit `7abc03d`)
+- Typography token purity: 5 remaining raw TextStyle usages replaced with HelmTypography tokens (commit `2add3fc`)
+- Reality Stack dashboard: S2S hero, 4 tiers, calculation trace, analytics wired
+- 19 GoRoute declarations, 21 route-name constants; en/bn 320/320 ARB keys, parity complete
+- **Remaining tech debt (non-blocking)**: 58 `BorderRadius.circular(N)` + 8 `EdgeInsets.all(N)` use correct pixel values but not token constant references — documented, not blocking release
+- Result: `dart analyze` 0/0/0, 325/325 tests pass
+
+### Global Product Blueprint (committed `74cfb11`, 2026-06-20)
+- 28-section synthesis document — decision-grade strategic parent of Experiment 16.1
+- **Status: committed, NOT authorized for prototype/pilot work until founder ratification**
+
+### Experiment 16.1 Falsification Protocol (committed `3081bfd`, 2026-06-20)
+- 3-variant temporal S2S falsification protocol, n=12 cohort design
+- **Status: protocol ready, awaiting founder authorization to begin prototype phase**
 
 ### Phase 0 — Beta Launch Readiness (🔄 IN PROGRESS)
 - Sprint A5: Bangla strings + Release APK + Device testing (parallel with S1)
 - Sprint S1-W6: QA Pre-Release Fixes (9 findings from 10-gate QA execution on 2026-06-15)
-- Helm Signal Deck UI slice merged 2026-06-16: Signal Hero, Signal Horizon, Decision Deck, Flow/Trace shell
+- Helm Signal Deck UI slice merged 2026-06-16: Signal Hero, Signal Horizon, Decision Deck, Flow/Trace shell — **superseded**
+- **Paper Ledger visual reskin complete 2026-06-21** (Decision 039): warm paper/espresso palette, Fraunces display, terracotta accent, Signal Deck code removed, 4-tab nav, dark-mode goldens. `dart analyze` 0/0/0, 372 tests pass.
 - Effort: ~10 hours total (A5 ~4h + S1-W6 ~6h)
 - Gate: Release APK signs with release keystore. All 9 QA findings resolved. APK runs on reference device. Bangla authored.
 
@@ -27,7 +49,7 @@
 - **S1-W6**: QA Pre-Release Fixes — 9 findings (2 BLOCKER, 4 HIGH, 2 MEDIUM, 1 LOW). Dispatch: `docs/planning/QA_FIX_DISPATCH.md`
 - Effort: ~46 hours (base ~40h + S1-W6 ~6h)
 - Gate: 52/97 critical+high resolved. Hive encrypted. Release signing. FLAG_SECURE. Bundle ID. CSV guard. QA re-run clean. Re-audit ≤10 LOW.
-- Trust Layer target: 23→33/35
+- Trust Layer target: 23→33/35 — **audit-chain integrity now user-visible (verify-on-open strip in History tab, Decision 041)**
 
 ### Phase 1 — Behavioral Foundation (✅ COMPLETE) [2026-06-13]
 - Wire 4 boundary events, add haptics, fix 3 contrast ratios, button active states, slider steppers, quiet affirmations, global onboarding skip

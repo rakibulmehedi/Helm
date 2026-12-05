@@ -7,7 +7,7 @@
 //   - If onboarding IS completed     → redirect / and /welcome to /home
 //
 // Shell structure (UX-1.07):
-//   ShellRoute wraps the 3 primary tabs (Signal, Flow, Trace).
+//   ShellRoute wraps the 3 primary tabs (Home, Pipeline, Spend).
 //   Splash, Welcome, Onboarding, and modal routes live outside the shell.
 //
 // All route paths live in RouteNames — never duplicate strings here.
@@ -16,20 +16,22 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
+import 'package:helm/core/themes/helm_colors.dart';
+import 'package:helm/core/themes/helm_typography.dart';
+import 'package:helm/l10n/app_localization.dart';
+import 'package:helm/features/spend/presentation/views/spend_screen.dart';
+
 import 'package:helm/config/router/route_names.dart';
 import 'package:helm/core/constants/app_box_names.dart';
 import 'package:helm/core/local_storage/shared_pref_service.dart';
 import 'package:helm/core/utils/input_validator.dart';
-import 'package:helm/core/themes/helm_colors.dart';
 import 'package:helm/features/auth/presentation/providers/auth_provider.dart'
     show authRefreshListenable, isSessionAuthenticated;
 import 'package:helm/features/auth/presentation/views/magic_link_screen.dart';
-import 'package:helm/core/themes/helm_typography.dart';
 import 'package:helm/features/auth/presentation/views/pin_entry_screen.dart';
 import 'package:helm/features/auth/presentation/views/pin_setup_screen.dart';
 import 'package:helm/features/dashboard/presentation/views/dashboard_screen.dart';
 import 'package:helm/features/income/presentation/views/add_income_screen.dart';
-import 'package:helm/features/income/presentation/views/income_list_screen.dart';
 import 'package:helm/features/income/presentation/views/pipeline_screen.dart';
 import 'package:helm/features/onboarding/presentation/views/onboarding_screen.dart';
 import 'package:helm/features/onboarding/presentation/views/welcome_screen.dart';
@@ -65,7 +67,7 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const OnboardingScreen(),
     ),
 
-    // ── Shell: 4-tab main app (UX-1.07) ──────────────────────────────────────
+    // ── Shell: 3-tab main app (UX-1.07) ──────────────────────────────────────
     ShellRoute(
       builder: (context, state, child) =>
           _AppShell(location: state.matchedLocation, child: child),
@@ -81,14 +83,9 @@ final GoRouter appRouter = GoRouter(
           builder: (context, state) => const PipelineScreen(),
         ),
         GoRoute(
-          path: RouteNames.trace,
-          name: 'trace',
-          builder: (context, state) => const AuditLogScreen(),
-        ),
-        GoRoute(
-          path: RouteNames.settings,
-          name: 'settings',
-          builder: (context, state) => const StsSettingsScreen(),
+          path: RouteNames.spend,
+          name: 'spend',
+          builder: (context, state) => const SpendScreen(),
         ),
       ],
     ),
@@ -103,22 +100,12 @@ final GoRouter appRouter = GoRouter(
       path: RouteNames.editTransaction,
       name: 'editTransaction',
       builder: (context, state) {
-        final id = state.pathParameters['id'];
-        final safeId = InputValidator.isValidId(id) ? id : null;
-        return AddTransactionScreen(transactionId: safeId);
-      },
-    ),
-    GoRoute(
-      path: RouteNames.income,
-      name: 'income',
-      builder: (context, state) {
-        final extra = state.extra;
-        final filter = extra is String ? extra.trim().toLowerCase() : null;
-        const validFilters = {'all', 'expected', 'pending', 'received'};
-        final safeFilter = filter != null && validFilters.contains(filter)
-            ? filter
-            : null;
-        return IncomeListScreen(initialFilter: safeFilter);
+        // L-6: format-guard id path parameter — reject empty or oversized values.
+        final id = state.pathParameters['id'] ?? '';
+        if (id.isEmpty || id.length > 100 || !InputValidator.isValidId(id)) {
+          return const AddTransactionScreen();
+        }
+        return AddTransactionScreen(transactionId: id);
       },
     ),
     GoRoute(
@@ -130,14 +117,25 @@ final GoRouter appRouter = GoRouter(
       path: RouteNames.editIncome,
       name: 'editIncome',
       builder: (context, state) {
-        final id = state.pathParameters['id'];
-        if (!InputValidator.isValidId(id)) return const AddIncomeScreen();
+        // L-6: format-guard id path parameter — reject empty or oversized values.
+        final id = state.pathParameters['id'] ?? '';
+        if (id.isEmpty || id.length > 100 || !InputValidator.isValidId(id)) {
+          return const AddIncomeScreen();
+        }
         return AddIncomeScreen(incomeId: id);
       },
     ),
     GoRoute(
       path: RouteNames.stsSettings,
       name: 'stsSettings',
+      builder: (context, state) => const StsSettingsScreen(),
+    ),
+    // /settings is the canonical push-overlay alias for /sts-settings.
+    // Kept separate so existing callers (Dashboard gear, notification centre,
+    // next-best-action card) and future deep-links all resolve correctly.
+    GoRoute(
+      path: RouteNames.settings,
+      name: 'settings',
       builder: (context, state) => const StsSettingsScreen(),
     ),
 
@@ -149,10 +147,19 @@ final GoRouter appRouter = GoRouter(
         return MagicLinkScreen(
           onAuthenticated: () async {
             await SharedPrefServices.setMagicLinkAuthCompleted(true);
+            // Cross-validate: mirror flag into Hive authBox so the magic-link
+            // gate can confirm the flag was not set by spoofing SharedPrefs.
+            if (Hive.isBoxOpen(AppBoxNames.authBox)) {
+              await Hive.box<dynamic>(AppBoxNames.authBox).put('magic_link_verified', true);
+            }
             if (context.mounted) context.go(RouteNames.home);
           },
           onGuest: () async {
             await SharedPrefServices.setMagicLinkAuthCompleted(true);
+            await SharedPrefServices.setGuestMode(true);
+            if (Hive.isBoxOpen(AppBoxNames.authBox)) {
+              await Hive.box<dynamic>(AppBoxNames.authBox).put('magic_link_verified', true);
+            }
             if (context.mounted) context.go(RouteNames.home);
           },
         );
@@ -173,6 +180,21 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: RouteNames.auditLog,
       name: 'auditLog',
+      builder: (context, state) => const AuditLogScreen(),
+    ),
+    // /trace is the canonical push-overlay alias for /audit-log.
+    // _identityRoutes guest-gating uses RouteNames.trace, so this must stay
+    // registered as a standalone route.
+    GoRoute(
+      path: RouteNames.trace,
+      name: 'trace',
+      builder: (context, state) => const AuditLogScreen(),
+    ),
+    // /history (M-13): Settings + History AppBar actions use this path.
+    // Resolves to AuditLogScreen, same as /audit-log and /trace.
+    GoRoute(
+      path: RouteNames.history,
+      name: 'history',
       builder: (context, state) => const AuditLogScreen(),
     ),
 
@@ -219,23 +241,27 @@ class _TabItem {
 const List<_TabItem> _tabs = [
   _TabItem(
     path: RouteNames.home,
-    icon: Icons.radar_rounded,
-    label: 'Signal',
-    tooltip: 'Safe-to-Spend signal',
+    icon: Icons.home_rounded,
+    label: 'Home',
+    tooltip: 'Safe-to-Spend',
   ),
   _TabItem(
     path: RouteNames.pipeline,
-    icon: Icons.route_rounded,
-    label: 'Flow',
-    tooltip: 'Income flow',
+    icon: Icons.account_balance_wallet_rounded,
+    label: 'Pipeline',
+    tooltip: 'Income pipeline',
   ),
   _TabItem(
-    path: RouteNames.trace,
-    icon: Icons.receipt_long_rounded,
-    label: 'Trace',
-    tooltip: 'Calculation trace and audit log',
+    path: RouteNames.spend,
+    icon: Icons.wallet_rounded,
+    label: 'Spend',
+    tooltip: 'Money spent',
   ),
 ];
+
+/// Test-only accessor for the bottom-nav tab labels.
+List<String> get debugAppShellTabLabels =>
+    _tabs.map((t) => t.label).toList(growable: false);
 
 class _AppShell extends StatelessWidget {
   final String location;
@@ -252,6 +278,11 @@ class _AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final typography = context.textStyles;
+    final l10n = context.l10n;
+
+    // Localized label / tooltip pairs — same order as _tabs.
+    final tabLabels = [l10n.tabHome, l10n.tabPipeline, l10n.tabSpend];
+    final tabTips = [l10n.tabHomeTip, l10n.tabPipelineTip, l10n.tabSpendTip];
 
     return Scaffold(
       body: child,
@@ -265,15 +296,14 @@ class _AppShell extends StatelessWidget {
         selectedLabelStyle: typography.labelSm,
         unselectedLabelStyle: typography.labelSm,
         elevation: 0,
-        items: _tabs
-            .map(
-              (t) => BottomNavigationBarItem(
-                icon: Icon(t.icon),
-                label: t.label,
-                tooltip: t.tooltip,
-              ),
-            )
-            .toList(),
+        items: List.generate(
+          _tabs.length,
+          (i) => BottomNavigationBarItem(
+            icon: Icon(_tabs[i].icon),
+            label: tabLabels[i],
+            tooltip: tabTips[i],
+          ),
+        ),
       ),
     );
   }
@@ -294,6 +324,14 @@ const Set<String> _publicRoutes = {
   RouteNames.pinEntry,
 };
 
+/// Routes that require an email-verified identity (not available to guests).
+/// Guests verified via PIN but skipped magic-link identity verification.
+const Set<String> _identityRoutes = {
+  RouteNames.auditLog,
+  RouteNames.trace,
+  RouteNames.deleteAccount,
+};
+
 /// Called before every navigation. Returns null to allow, or a path to redirect.
 ///
 /// This redirect is intentionally **fail-closed**:
@@ -305,16 +343,27 @@ String? _globalRedirect(BuildContext context, GoRouterState state) {
   final String currentPath = state.matchedLocation;
 
   // ── Magic Link gate ───────────────────────────────────────────────────────
-  // Identity verification must run before any user data collection.
+  // Identity verification (or explicit guest opt-in) must complete before
+  // the app allows data entry. The SharedPrefs flag is cross-validated
+  // against the Hive authBox to resist spoofing via SharedPrefs backup-restore.
   final bool magicLinkDone = SharedPrefServices.getMagicLinkAuthCompleted();
-  if (!magicLinkDone && currentPath != RouteNames.magicLink) {
-    return RouteNames.magicLink;
+  if (!magicLinkDone) {
+    // Not verified yet — send to magic-link, or stay there (early return
+    // prevents the onboarding gate below from redirecting away from /magic-link).
+    return currentPath == RouteNames.magicLink ? null : RouteNames.magicLink;
   }
-  if (magicLinkDone && currentPath == RouteNames.magicLink) {
-    // Identity already verified; don't let the user re-enter the magic-link
-    // flow and potentially confuse the auth state.
-    return RouteNames.home;
+  // Cross-validate: if the Hive box is open and lacks the mirrored flag,
+  // the SharedPrefs flag may have been spoofed — re-run verification.
+  // If the box is not open (startup race before Hive init), allow through.
+  if (Hive.isBoxOpen(AppBoxNames.authBox)) {
+    final box = Hive.box<dynamic>(AppBoxNames.authBox);
+    final bool hiveVerified = box.get('magic_link_verified', defaultValue: false) == true;
+    if (!hiveVerified) {
+      return currentPath == RouteNames.magicLink ? null : RouteNames.magicLink;
+    }
   }
+  // Identity verified — don't allow re-entry into the magic-link flow.
+  if (currentPath == RouteNames.magicLink) return RouteNames.home;
 
   // ── Onboarding gate ───────────────────────────────────────────────────────
   final bool onboardingDone = SharedPrefServices.getOnboardingCompleted();
@@ -348,7 +397,7 @@ String? _globalRedirect(BuildContext context, GoRouterState state) {
   }
 
   final box = Hive.box<dynamic>(AppBoxNames.authBox);
-  final bool pinIsSetUp = box.get('pin_is_setup', defaultValue: false) as bool;
+  final bool pinIsSetUp = box.get('pin_is_setup', defaultValue: false) == true;
   if (!pinIsSetUp) {
     return RouteNames.pinSetup;
   }
@@ -356,6 +405,12 @@ String? _globalRedirect(BuildContext context, GoRouterState state) {
   // PIN is set up but session not authenticated — force PIN entry.
   if (!isSessionAuthenticated) {
     return RouteNames.pinEntry;
+  }
+
+  // ── Guest route restrictions ──────────────────────────────────────────────
+  // Guests skipped email identity verification — block identity-specific routes.
+  if (SharedPrefServices.getGuestMode() && _identityRoutes.contains(currentPath)) {
+    return RouteNames.home;
   }
 
   return null;

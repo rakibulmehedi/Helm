@@ -1,22 +1,23 @@
 name: 🚀 Release
 
 on:
-  push:
-    branches:
-      - main # Triggers when code is pushed or merged to main
+  # Manual only. This is a paused project; no automatic version commit/tag on push.
+  workflow_dispatch:
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version commit and tag (was failing with 403)
 
     steps:
       - name: ⬇️ Checkout Repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Needed for changelog/tag
 
       - name: 🧰 Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 18
 

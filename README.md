@@ -4,12 +4,14 @@
 
 # Helm - Safe-to-spend cash flow clarity for freelancers
 
-[![CI](https://github.com/rakibulmehedi/Helm-V2/actions/workflows/ci.yml/badge.svg)](https://github.com/rakibulmehedi/Helm-V2/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/github/v/release/rakibulmehedi/Helm-V2)](https://github.com/rakibulmehedi/Helm-V2/releases)
-[![License](https://img.shields.io/github/license/rakibulmehedi/Helm-V2)](https://github.com/rakibulmehedi/Helm-V2/blob/main/LICENSE)
+[![CI](https://github.com/rakibulmehedi/Helm/actions/workflows/ci.yml/badge.svg)](https://github.com/rakibulmehedi/Helm/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/rakibulmehedi/Helm)](https://github.com/rakibulmehedi/Helm/releases)
+[![License](https://img.shields.io/github/license/rakibulmehedi/Helm)](https://github.com/rakibulmehedi/Helm/blob/main/LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.7%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.7%2B-0175C2?logo=dart)](https://dart.dev)
 [![Riverpod](https://img.shields.io/badge/State-Riverpod-7C4DFF)](https://riverpod.dev)
+
+> **Status: paused (2026-12-05).** Helm is maintained as a portfolio project: no active feature work, CI stays on to keep the quality badge honest, and releases are manual (`workflow_dispatch`).
 
 Freelancers overspend when pipeline income feels real before cash lands in hand. Helm is a Flutter finance app and safe-to-spend cash flow tracker for Bangladeshi USD-earning freelancers. It models expected, pending, and received income, subtracts fixed costs, safety buffer, and estimated tax, then shows one trusted BDT number you can act on now.
 
@@ -91,8 +93,8 @@ Current workflow covers:
 ### Run locally
 
 ```bash
-git clone https://github.com/rakibulmehedi/Helm-V2.git
-cd Helm-V2
+git clone https://github.com/rakibulmehedi/Helm.git
+cd Helm
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter run
@@ -162,7 +164,7 @@ lib/
 
 ## Current status
 
-Helm is in doctrine-aligned MVP refinement. Trust layer foundation is complete, beta instrumentation is next.
+**Paused (2026-12-05).** Helm is kept as a portfolio project with no active development. The trust-layer foundation below is complete; work resumes only on an explicit decision to unpause. Automated dependency PRs are off and releases are manual.
 
 | Area | Status |
 |---|---|
@@ -172,8 +174,8 @@ Helm is in doctrine-aligned MVP refinement. Trust layer foundation is complete, 
 | Audit log | Complete |
 | CSV export | Complete |
 | Account deletion | Complete |
-| D2 beta instrumentation | Pending |
-| D3 closed beta readiness | Pending |
+| D2 beta instrumentation | Paused |
+| D3 closed beta readiness | Paused |
 
 ## Documentation
 
