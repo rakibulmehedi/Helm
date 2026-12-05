@@ -1,5 +1,8 @@
 # CURRENT SPRINT
 
+> **PAUSED (2026-12-05).** Helm is paused as a portfolio project; nothing below is active.
+> See `docs/tracking/DECISION_LOG.md` § Decision 043 for the lean-park and unpause path.
+
 > Details for the active sprint and immediate priorities.
 
 ## 0. Master Plan Context

@@ -10,6 +10,11 @@ on:
       - main
       - master
 
+# One run per ref: a new push cancels the superseded run instead of queueing it.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality-gate:
     name: Analyze & Test

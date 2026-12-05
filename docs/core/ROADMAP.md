@@ -1,5 +1,7 @@
 # HELM — Product Roadmap
 
+> **Paused (2026-12-05).** No active development; see `docs/tracking/DECISION_LOG.md` § Decision 043.
+
 > Living document tracking completed phases, current state, and planned work.
 > Updated after each phase completion.
 
