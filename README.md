@@ -11,6 +11,8 @@
 [![Dart](https://img.shields.io/badge/Dart-3.7%2B-0175C2?logo=dart)](https://dart.dev)
 [![Riverpod](https://img.shields.io/badge/State-Riverpod-7C4DFF)](https://riverpod.dev)
 
+> **Status: paused (2026-12-05).** Helm is maintained as a portfolio project: no active feature work, CI stays on to keep the quality badge honest, and releases are manual (`workflow_dispatch`).
+
 Freelancers overspend when pipeline income feels real before cash lands in hand. Helm is a Flutter finance app and safe-to-spend cash flow tracker for Bangladeshi USD-earning freelancers. It models expected, pending, and received income, subtracts fixed costs, safety buffer, and estimated tax, then shows one trusted BDT number you can act on now.
 
 > Built for freelancers who earn in USD, spend in BDT, and need clarity faster than a spreadsheet can give it.
@@ -162,7 +164,7 @@ lib/
 
 ## Current status
 
-Helm is in doctrine-aligned MVP refinement. Trust layer foundation is complete, beta instrumentation is next.
+**Paused (2026-12-05).** Helm is kept as a portfolio project with no active development. The trust-layer foundation below is complete; work resumes only on an explicit decision to unpause. Automated dependency PRs are off and releases are manual.
 
 | Area | Status |
 |---|---|
@@ -172,8 +174,8 @@ Helm is in doctrine-aligned MVP refinement. Trust layer foundation is complete, 
 | Audit log | Complete |
 | CSV export | Complete |
 | Account deletion | Complete |
-| D2 beta instrumentation | Pending |
-| D3 closed beta readiness | Pending |
+| D2 beta instrumentation | Paused |
+| D3 closed beta readiness | Paused |
 
 ## Documentation
 

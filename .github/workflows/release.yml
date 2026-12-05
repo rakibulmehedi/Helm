@@ -1,9 +1,8 @@
 name: 🚀 Release
 
 on:
-  push:
-    branches:
-      - main # Triggers when code is pushed or merged to main
+  # Manual only. This is a paused project; no automatic version commit/tag on push.
+  workflow_dispatch:
 
 jobs:
   release:

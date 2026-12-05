@@ -711,3 +711,21 @@ re-introduction of the `/income` route.
 **Doctrine:** `SpendScreen` shows money already paid out — no categories, charts, or budgets. Safe-to-Spend framing preserved.
 
 **Scope guard:** `AddTransactionScreen` internals, app-wide Lucide migration, and `/settings` vs `/sts-settings` de-dup are filed as follow-ups (TASKS.md), not in this change.
+
+---
+
+## Decision 043 — Project Paused, Infrastructure Lean-Parked (2026-12-05)
+
+**Decision:** Helm is paused as a portfolio project (Founder decision, 2026-12-05). No active feature work; the repository stays public and its CI badge stays honest. Infrastructure is lean-parked in the same change:
+
+- **Dependabot off:** `.github/dependabot.yml` removed. The weekly churn loop (2 ecosystems × 5 PRs) was the source of the constant CI runs.
+- **CI lean:** `.github/workflows/ci.yml` keeps push/PR triggers but adds a `concurrency` group with `cancel-in-progress`, so a superseded run on the same ref is cancelled instead of queued.
+- **CD manual:** `.github/workflows/release.yml` now runs only on `workflow_dispatch`; the automatic version commit + tag push on every merge to `main` is gone.
+
+**PR triage (same day):** merged the six green dependency PRs (#20 build_runner, #21 shared_preferences, #22 crypto, #8 actions/checkout v7, #10 path_provider, #18 actions/setup-node v7); closed #23 (flutter_riverpod 2 → 3 major bump, CI red) — a major state-management migration is not appropriate for a paused project.
+
+**Unpause path:** re-add `dependabot.yml`, restore `push: branches: [main]` on release, redo the Riverpod 3 migration from a fresh branch against then-current `main`, then restart the sprint plan in `CURRENT_SPRINT.md`.
+
+**Why:** A paused project should cost no attention and no automated runs. Keeping CI (not disabling it) preserves the portfolio signal that `main` builds and tests green.
+
+**Verification:** see PR checks and the Actions tab for this change; final merged `main` CI run must be green.
