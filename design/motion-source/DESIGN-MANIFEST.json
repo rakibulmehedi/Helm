@@ -1,0 +1,294 @@
+{
+  "schema": "open-design.design-manifest.v1",
+  "title": "motion-source",
+  "entryFile": "helm-promo-vertical/index.html",
+  "sourceFiles": {
+    "all": [
+      "helm-promo-vertical/assets/fraunces-bold.ttf",
+      "helm-promo-vertical/assets/fraunces-OFL.txt",
+      "helm-promo-vertical/assets/instrument-serif-italic.ttf",
+      "helm-promo-vertical/assets/instrument-serif-OFL.txt",
+      "helm-promo-vertical/assets/inter-OFL.txt",
+      "helm-promo-vertical/assets/inter-regular.ttf",
+      "helm-promo-vertical/assets/inter-semibold.ttf",
+      "helm-promo-vertical/assets/jetbrains-mono-OFL.txt",
+      "helm-promo-vertical/assets/jetbrains-mono-regular.ttf",
+      "helm-promo-vertical/assets/soundtrack.mp3",
+      "helm-promo-vertical/gsap.min.js",
+      "helm-promo-vertical/hyperframes.json",
+      "helm-promo-vertical/index.html",
+      "helm-promo-vertical/meta.json",
+      "helm-promo/assets/fraunces-bold.ttf",
+      "helm-promo/assets/fraunces-OFL.txt",
+      "helm-promo/assets/instrument-serif-italic.ttf",
+      "helm-promo/assets/instrument-serif-OFL.txt",
+      "helm-promo/assets/inter-OFL.txt",
+      "helm-promo/assets/inter-regular.ttf",
+      "helm-promo/assets/inter-semibold.ttf",
+      "helm-promo/assets/jetbrains-mono-OFL.txt",
+      "helm-promo/assets/jetbrains-mono-regular.ttf",
+      "helm-promo/assets/soundtrack.mp3",
+      "helm-promo/gsap.min.js",
+      "helm-promo/hyperframes.json",
+      "helm-promo/index.html",
+      "helm-promo/meta.json",
+      "helm-story-vertical/assets/avatar.jpg",
+      "helm-story-vertical/assets/music-ducked.mp3",
+      "helm-story-vertical/assets/soundtrack.mp3",
+      "helm-story-vertical/assets/vo-1.wav",
+      "helm-story-vertical/assets/vo-2.wav",
+      "helm-story-vertical/assets/vo-3.wav",
+      "helm-story-vertical/assets/vo-4.wav",
+      "helm-story-vertical/assets/vo-5.wav",
+      "helm-story-vertical/assets/vo-6.wav",
+      "helm-story-vertical/gsap.min.js",
+      "helm-story-vertical/hyperframes.json",
+      "helm-story-vertical/index.html",
+      "helm-story-vertical/meta.json",
+      "helm-story/assets/avatar.jpg",
+      "helm-story/assets/music-ducked.mp3",
+      "helm-story/assets/soundtrack.mp3",
+      "helm-story/assets/vo-1.wav",
+      "helm-story/assets/vo-2.wav",
+      "helm-story/assets/vo-3.wav",
+      "helm-story/assets/vo-4.wav",
+      "helm-story/assets/vo-5.wav",
+      "helm-story/assets/vo-6.wav",
+      "helm-story/gsap.min.js",
+      "helm-story/hyperframes.json",
+      "helm-story/index.html",
+      "helm-story/meta.json"
+    ],
+    "html": [
+      "helm-promo-vertical/index.html",
+      "helm-promo/index.html",
+      "helm-story-vertical/index.html",
+      "helm-story/index.html"
+    ],
+    "css": [],
+    "scriptsAndComponents": [
+      "helm-promo-vertical/gsap.min.js",
+      "helm-promo/gsap.min.js",
+      "helm-story-vertical/gsap.min.js",
+      "helm-story/gsap.min.js"
+    ],
+    "assets": [
+      "helm-promo-vertical/assets/fraunces-bold.ttf",
+      "helm-promo-vertical/assets/fraunces-OFL.txt",
+      "helm-promo-vertical/assets/instrument-serif-italic.ttf",
+      "helm-promo-vertical/assets/instrument-serif-OFL.txt",
+      "helm-promo-vertical/assets/inter-OFL.txt",
+      "helm-promo-vertical/assets/inter-regular.ttf",
+      "helm-promo-vertical/assets/inter-semibold.ttf",
+      "helm-promo-vertical/assets/jetbrains-mono-OFL.txt",
+      "helm-promo-vertical/assets/jetbrains-mono-regular.ttf",
+      "helm-promo-vertical/assets/soundtrack.mp3",
+      "helm-promo-vertical/hyperframes.json",
+      "helm-promo-vertical/meta.json",
+      "helm-promo/assets/fraunces-bold.ttf",
+      "helm-promo/assets/fraunces-OFL.txt",
+      "helm-promo/assets/instrument-serif-italic.ttf",
+      "helm-promo/assets/instrument-serif-OFL.txt",
+      "helm-promo/assets/inter-OFL.txt",
+      "helm-promo/assets/inter-regular.ttf",
+      "helm-promo/assets/inter-semibold.ttf",
+      "helm-promo/assets/jetbrains-mono-OFL.txt",
+      "helm-promo/assets/jetbrains-mono-regular.ttf",
+      "helm-promo/assets/soundtrack.mp3",
+      "helm-promo/hyperframes.json",
+      "helm-promo/meta.json",
+      "helm-story-vertical/assets/avatar.jpg",
+      "helm-story-vertical/assets/music-ducked.mp3",
+      "helm-story-vertical/assets/soundtrack.mp3",
+      "helm-story-vertical/assets/vo-1.wav",
+      "helm-story-vertical/assets/vo-2.wav",
+      "helm-story-vertical/assets/vo-3.wav",
+      "helm-story-vertical/assets/vo-4.wav",
+      "helm-story-vertical/assets/vo-5.wav",
+      "helm-story-vertical/assets/vo-6.wav",
+      "helm-story-vertical/hyperframes.json",
+      "helm-story-vertical/meta.json",
+      "helm-story/assets/avatar.jpg",
+      "helm-story/assets/music-ducked.mp3",
+      "helm-story/assets/soundtrack.mp3",
+      "helm-story/assets/vo-1.wav",
+      "helm-story/assets/vo-2.wav",
+      "helm-story/assets/vo-3.wav",
+      "helm-story/assets/vo-4.wav",
+      "helm-story/assets/vo-5.wav",
+      "helm-story/assets/vo-6.wav",
+      "helm-story/hyperframes.json",
+      "helm-story/meta.json"
+    ]
+  },
+  "screens": [
+    {
+      "file": "helm-promo-vertical/index.html",
+      "role": "launcher-overview",
+      "implementationNote": "Use this as the navigation/overview entry only; implement each linked screen file as its own route/surface."
+    },
+    {
+      "file": "helm-promo/index.html",
+      "role": "launcher-overview",
+      "implementationNote": "Use this as the navigation/overview entry only; implement each linked screen file as its own route/surface."
+    },
+    {
+      "file": "helm-story-vertical/index.html",
+      "role": "launcher-overview",
+      "implementationNote": "Use this as the navigation/overview entry only; implement each linked screen file as its own route/surface."
+    },
+    {
+      "file": "helm-story/index.html",
+      "role": "launcher-overview",
+      "implementationNote": "Use this as the navigation/overview entry only; implement each linked screen file as its own route/surface."
+    }
+  ],
+  "screenFilePolicy": {
+    "mode": "screen-file-first",
+    "entryFileRole": "launcher-overview",
+    "rules": [
+      "Each distinct user-facing screen or surface must be delivered and implemented as its own file/route.",
+      "If a landing page is present or requested, keep it in landing.html and do not merge it into the product app screen.",
+      "When multiple HTML screens exist, index.html is a launcher/overview only; it must not be treated as the combined final UI.",
+      "Keep product app screens, landing pages, platform screens, and OS widget surfaces separate in production code."
+    ]
+  },
+  "appModules": [
+    "Identify domain-specific in-app modules from the exported UI; do not reduce them to generic cards.",
+    "For each major module, implement purpose, default/loading/empty/error/success states, and responsive behavior.",
+    "Keep app modules separate from OS home-screen widgets in the production component model."
+  ],
+  "osWidgets": [
+    "If the export includes home-screen, lock-screen, Live Activity, tablet glance, or Android widget surfaces, implement them as platform quick-access surfaces outside the app UI.",
+    "If none are present, do not invent OS widgets unless the product requirements request them."
+  ],
+  "landingPage": {
+    "detection": "Inspect files and screen names for a marketing/landing page surface. If present, keep it separate from product app screens.",
+    "requiredSections": [
+      "hero",
+      "value props",
+      "product proof/screenshots",
+      "feature proof",
+      "CTA"
+    ]
+  },
+  "tokens": {
+    "source": [
+      "helm-promo-vertical/index.html"
+    ],
+    "required": [
+      "background",
+      "surface",
+      "foreground",
+      "muted text",
+      "border",
+      "accent",
+      "radius",
+      "shadow",
+      "spacing",
+      "type scale",
+      "motion"
+    ],
+    "note": "Extract/freeze tokens before framework implementation so coding tools do not substitute default theme colors or typography."
+  },
+  "interactions": {
+    "source": [
+      "helm-promo-vertical/gsap.min.js",
+      "helm-promo/gsap.min.js",
+      "helm-story-vertical/gsap.min.js",
+      "helm-story/gsap.min.js"
+    ],
+    "requiredStates": [
+      "default",
+      "hover",
+      "focus",
+      "active",
+      "disabled",
+      "loading",
+      "empty",
+      "error",
+      "success"
+    ],
+    "requiredBehaviors": [
+      "forms/validation where present",
+      "tabs/filters where present",
+      "dialogs/sheets/drawers where present",
+      "copy/generate/share actions where present",
+      "player or quick controls where present"
+    ],
+    "note": "If the prototype is static, derive missing behavior from visible controls and document it before coding."
+  },
+  "responsiveViewports": [
+    {
+      "name": "mobile-compact",
+      "width": 360,
+      "height": 800,
+      "category": "mobile",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "mobile-standard",
+      "width": 390,
+      "height": 844,
+      "category": "mobile",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "mobile-large",
+      "width": 430,
+      "height": 932,
+      "category": "mobile",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "foldable-small-tablet",
+      "width": 600,
+      "height": 960,
+      "category": "foldable-tablet",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "tablet-portrait",
+      "width": 820,
+      "height": 1180,
+      "category": "tablet",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "tablet-landscape",
+      "width": 1024,
+      "height": 768,
+      "category": "tablet",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "laptop",
+      "width": 1366,
+      "height": 768,
+      "category": "desktop",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900,
+      "category": "desktop",
+      "mustAvoidHorizontalScroll": true
+    },
+    {
+      "name": "wide",
+      "width": 1920,
+      "height": 1080,
+      "category": "wide",
+      "mustAvoidHorizontalScroll": true
+    }
+  ],
+  "implementationChecklist": [
+    "Open entryFile first and map screens, modules, tokens, and interactions.",
+    "Extract tokens before writing framework components.",
+    "Implement app-specific modules with real states instead of generic card grids.",
+    "Preserve or rebuild JS interactions for meaningful UX actions.",
+    "Validate screenshots at desktop/tablet/mobile viewports with no horizontal overflow.",
+    "Keep landing pages, in-app modules, and OS widgets as separate implementation surfaces."
+  ]
+}

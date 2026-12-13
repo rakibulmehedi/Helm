@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en" data-od-preview-ready="false">
+<head>
+<meta charset="UTF-8">
+<meta name="od-motion-output" content="video">
+<meta name="od-motion-audio" content="required">
+<meta name="viewport" content="width=1080, height=1920">
+<title>Helm — Product Promo (9:16)</title>
+<link rel="alternate" type="video/mp4" href="../../helm-promo-vertical.mp4">
+<script src="./gsap.min.js"></script>
+<style>
+@font-face{font-family:InterD;src:url('assets/inter-regular.ttf') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:InterD;src:url('assets/inter-semibold.ttf') format('truetype');font-weight:600;font-display:block}
+@font-face{font-family:FrauncesB;src:url('assets/fraunces-bold.ttf') format('truetype');font-display:block}
+@font-face{font-family:InstrumentI;src:url('assets/instrument-serif-italic.ttf') format('truetype');font-display:block}
+@font-face{font-family:JBMono;src:url('assets/jetbrains-mono-regular.ttf') format('truetype');font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#main{position:relative;width:1080px;height:1920px;overflow:hidden;background:#fff}
+#main canvas{display:block;width:1080px;height:1920px}
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="main" data-od-motion-layout="stage" data-start="0" data-duration="15" data-width="1080" data-height="1920" data-fps="30" data-poster-time="11.1">
+  <canvas id="stage" width="1080" height="1920"></canvas>
+  <audio id="soundtrack" src="assets/soundtrack.mp3" data-start="0" data-duration="15" data-track-index="2" data-volume="1" preload="auto"></audio>
+</div>
+<script>
+/* Helm — 15 s product promo, 9:16 for Reels and TikTok. Pure function of time: render(t) draws every frame from the master
+   timeline clock; the mascot and objects are ordered-dithered halftones. Amounts are illustrative. */
+const CFG = {
+  duration: 15, w: 1080, h: 1920,
+  brand: 'Helm', repo: 'github.com/rakibulmehedi/Helm',
+  white: '#FFFFFF', ink: '#111111', blue: '#1F70F3', paper: '#FBFBFB', black: '#060606', grey: '#8C8C8C', soft: '#B3B3B3', line: '#E6E6E6'
+};
+const F = { sans: 'InterD, "Helvetica Neue", Arial, sans-serif', serif: 'FrauncesB, Georgia, serif', ital: 'InstrumentI, Georgia, serif', mono: 'JBMono, ui-monospace, Menlo, monospace' };
+const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const EZ = {
+  o3: k => 1 - Math.pow(1 - k, 3), i3: k => k * k * k, io3: k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+  expo: k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k), back: k => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); }
+};
+// damped spring step response, 0 → 1 (z < 1)
+function spring(dt, w = 16, z = 0.55) { if (dt <= 0) return 0; const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * dt) * (Math.cos(wd * dt) + z * w / wd * Math.sin(wd * dt)); }
+
+/* ---------- drawing helpers ---------- */
+const font = (size, fam, weight = '') => `${weight} ${size}px ${fam}`.trim();
+function tw(s, size, fam, weight = '') { ctx.font = font(size, fam, weight); return ctx.measureText(s).width; }
+function txt(s, x, y, size, fam, color, align = 'left', alpha = 1, weight = '') {
+  if (alpha <= 0.002 || !s) return;
+  ctx.save(); ctx.globalAlpha *= clamp(alpha); ctx.font = font(size, fam, weight); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(s, x, y); ctx.restore();
+}
+// a word that rises into a clipped line, with a short vertical smear while it moves
+function rise(s, x, y, size, fam, color, p, weight = '') {
+  if (p <= 0) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 20, y - size * 1.05, tw(s, size, fam, weight) + 60, size * 1.35); ctx.clip();
+  const dy = (1 - EZ.expo(p)) * size * 1.1;
+  if (p < 0.95) for (let k = 3; k > 0; k--) txt(s, x, y + dy + k * size * 0.08 * (1 - p), size, fam, color, 'left', 0.18, weight);
+  txt(s, x, y + dy, size, fam, color, 'left', 1, weight); ctx.restore();
+}
+function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function box(x, y, w, h, r, fill, stroke, lw = 2) { rr(ctx, x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); } }
+function dot(x, y, r, color) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = color; ctx.fill(); }
+function check(x, y, s, color, lw = 3) { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - s * 0.5, y); ctx.lineTo(x - s * 0.12, y + s * 0.38); ctx.lineTo(x + s * 0.55, y - s * 0.42); ctx.stroke(); ctx.restore(); }
+const money = v => '$' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/* ---------- halftone: draw grey shapes at quarter resolution, then ordered-dither ---------- */
+const CELL = 4, BW = CFG.w / CELL, BH = CFG.h / CELL;
+const hb = document.createElement('canvas'); hb.width = BW; hb.height = BH; const hg = hb.getContext('2d', { willReadFrequently: true });
+const ho = document.createElement('canvas'); ho.width = BW; ho.height = BH; const hoc = ho.getContext('2d');
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) * 16);
+function halftone(draw, ink = [17, 17, 17], paper = [255, 255, 255], alpha = 1) {
+  if (alpha <= 0.002) return;
+  const m = ctx.getTransform();
+  hg.setTransform(1, 0, 0, 1, 0, 0); hg.clearRect(0, 0, BW, BH);
+  hg.setTransform(m.a / CELL, m.b / CELL, m.c / CELL, m.d / CELL, m.e / CELL, m.f / CELL);
+  draw(hg);
+  const img = hg.getImageData(0, 0, BW, BH), d = img.data;
+  for (let y = 0, i = 0; y < BH; y++) {
+    const row = (y & 3) * 4;
+    for (let x = 0; x < BW; x++, i += 4) {
+      if (d[i + 3] < 110) { d[i + 3] = 0; continue; }
+      const c = d[i] < BAYER[row + (x & 3)] ? ink : paper;
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+  }
+  hoc.putImageData(img, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.imageSmoothingEnabled = false; ctx.drawImage(ho, 0, 0, CFG.w, CFG.h); ctx.restore();
+}
+const grey = v => `rgb(${v},${v},${v})`;
+function shade(g, x, y, r, stops, ox = -0.35, oy = -0.4) { const gr = g.createRadialGradient(x + ox * r, y + oy * r, r * 0.05, x, y, r); stops.forEach(([k, v]) => gr.addColorStop(k, grey(v))); return gr; }
+
+/* ---------- the mascot: a girl with a bob and bangs (grey values; the halftone pass turns them into dots) ---------- */
+// o: x, y (head centre), r, look/lookY (gaze), smile 0–1, open 0–1 (mouth), eyes 'open'|'happy', wink, blink 0–1,
+//    tilt (head), sway (hair lag), hop (px up), squash (>1 flattens), body (false = head only)
+function mascot(g, o) {
+  const r = o.r, lx = (o.look || 0) * 0.13 * r, ly = (o.lookY || 0) * 0.07 * r, s = o.smile ?? 0.7, sw = o.sway || 0;
+  const sq = o.squash || 1;
+  g.save(); g.translate(o.x, o.y - (o.hop || 0));
+  if (o.body !== false) {
+    // sweater, then a round white collar
+    g.save(); g.translate(0, 2.4 * r); g.scale(1 / Math.sqrt(sq), sq); g.translate(0, -2.4 * r);
+    g.fillStyle = shade(g, 0.05 * r, 2.45 * r, 1.9 * r, [[0, 196], [0.55, 138], [1, 70]], -0.45, -0.55);
+    g.beginPath(); g.ellipse(0.05 * r, 2.5 * r, 1.45 * r, 1.4 * r, 0, 0, TAU); g.fill();
+    g.fillStyle = grey(36); g.beginPath(); g.ellipse(0, 1.02 * r, 0.36 * r, 0.2 * r, 0, 0, TAU); g.fill();
+    for (const sx of [-1, 1]) { g.fillStyle = shade(g, sx * 0.24 * r, 1.22 * r, 0.3 * r, [[0, 255], [1, 214]]); g.beginPath(); g.ellipse(sx * 0.24 * r, 1.2 * r, 0.3 * r, 0.17 * r, sx * 0.35, 0, TAU); g.fill(); }
+    g.strokeStyle = grey(30); g.lineWidth = 0.06 * r; rr(g, 0.5 * r, 1.88 * r, 0.34 * r, 0.34 * r, 0.05 * r); g.stroke();
+    g.restore();
+  }
+  g.rotate(o.tilt || 0); g.scale(1 / Math.sqrt(sq), sq);
+  // two buns and a rounded bob behind the face, swinging a little behind the head's motion
+  g.save(); g.rotate(sw * 0.5);
+  for (const sx of [-1, 1]) { const bx = sx * 0.66 * r - sw * 0.2 * r, by = -0.9 * r; g.fillStyle = shade(g, bx, by, 0.32 * r, [[0, 128], [0.5, 62], [1, 22]]); g.beginPath(); g.arc(bx, by, 0.32 * r, 0, TAU); g.fill(); }
+  g.fillStyle = shade(g, 0, -0.1 * r, 1.15 * r, [[0, 118], [0.45, 58], [1, 20]], -0.3, -0.5);
+  g.beginPath(); g.ellipse(0, -0.1 * r, 1.04 * r, 0.98 * r, 0, Math.PI * 0.94, Math.PI * 2.06);
+  g.lineTo(1.0 * r, 0.5 * r); g.quadraticCurveTo(1.02 * r, 0.84 * r, 0.72 * r, 0.76 * r); g.lineTo(-0.72 * r, 0.76 * r); g.quadraticCurveTo(-1.02 * r, 0.84 * r, -1.0 * r, 0.5 * r); g.closePath(); g.fill();
+  g.restore();
+  // face
+  g.fillStyle = shade(g, 0, 0, 1.0 * r, [[0, 255], [0.55, 240], [0.85, 192], [1, 140]]);
+  g.beginPath(); g.ellipse(0, 0.04 * r, 0.92 * r, 0.9 * r, 0, 0, TAU); g.fill();
+  // bangs with a scalloped edge, and a white clip
+  g.save(); g.rotate(sw * 0.25);
+  g.fillStyle = shade(g, 0, -0.6 * r, 1.0 * r, [[0, 130], [0.5, 66], [1, 24]], -0.25, -0.6);
+  // fringe: rounded locks between temple and temple
+  const locks = [0.9, 0.6, 0.3, 0, -0.3, -0.6, -0.9];
+  g.beginPath(); g.moveTo(-0.92 * r, 0.06 * r); g.quadraticCurveTo(-0.98 * r, -1.0 * r, 0, -1.04 * r); g.quadraticCurveTo(0.98 * r, -1.0 * r, 0.92 * r, 0.06 * r);
+  g.quadraticCurveTo(0.92 * r, -0.3 * r, locks[0] * r, -0.36 * r);
+  for (let k = 0; k < locks.length - 1; k++) { const a = locks[k] * r, b = locks[k + 1] * r; g.quadraticCurveTo((a + b) / 2, -0.12 * r - (k % 2) * 0.05 * r, b, -0.36 * r); }
+  g.quadraticCurveTo(-0.92 * r, -0.3 * r, -0.92 * r, 0.06 * r); g.fill();
+  g.fillStyle = grey(246); g.save(); g.translate(0.5 * r, -0.5 * r); g.rotate(-0.5); rr(g, -0.17 * r, -0.05 * r, 0.34 * r, 0.1 * r, 0.05 * r); g.fill(); g.restore();
+  g.restore();
+  // blush
+  g.fillStyle = grey(160); for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 0.5 * r + lx * 0.6, 0.36 * r + ly, 0.16 * r, 0.1 * r, 0, 0, TAU); g.fill(); }
+  // eyes with lashes
+  const blink = o.blink || 0;
+  for (const sx of [-1, 1]) {
+    const ex = sx * 0.3 * r + lx, ey = 0.1 * r + ly, mode = (o.wink && sx === 1) ? 'happy' : (o.eyes || 'open');
+    g.strokeStyle = grey(0); g.lineCap = 'round';
+    if (mode === 'happy' || blink > 0.85) {
+      g.lineWidth = 0.06 * r; g.beginPath(); g.arc(ex, ey + 0.07 * r, 0.12 * r, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    } else {
+      const h = 0.19 * r * (1 - blink);
+      g.fillStyle = grey(0); g.beginPath(); g.ellipse(ex, ey, 0.135 * r, h, 0, 0, TAU); g.fill();
+      g.fillStyle = grey(255); g.beginPath(); g.arc(ex - 0.04 * r, ey - 0.07 * r * (1 - blink), 0.05 * r, 0, TAU); g.fill();
+      g.beginPath(); g.arc(ex + 0.04 * r, ey + 0.06 * r * (1 - blink), 0.022 * r, 0, TAU); g.fill();
+      g.lineWidth = 0.035 * r; g.beginPath(); g.moveTo(ex + sx * 0.1 * r, ey - h * 0.7); g.lineTo(ex + sx * 0.2 * r, ey - h * 0.95); g.stroke();
+    }
+  }
+  // mouth: a small smile, or an open mouth with a tongue
+  const open = o.open || 0, mx = lx * 0.9, my = 0.47 * r + ly;
+  if (open > 0.05) {
+    // a wide D-shaped mouth that reads at a distance, teeth showing when it opens wide
+    const mw = 0.17 * r * (0.75 + open * 0.35), mh = 0.22 * r * open + 0.04 * r;
+    g.fillStyle = grey(0); g.beginPath(); g.ellipse(mx, my - 0.03 * r, mw, mh, 0, 0, Math.PI); g.fill();
+    g.fillStyle = grey(150); g.beginPath(); g.ellipse(mx, my - 0.03 * r + mh * 0.62, mw * 0.55, mh * 0.34, 0, 0, Math.PI); g.fill();
+    if (open > 0.45) { g.fillStyle = grey(250); g.fillRect(mx - mw * 0.62, my - 0.03 * r, mw * 1.24, 0.035 * r); }
+  } else {
+    g.strokeStyle = grey(0); g.lineWidth = 0.045 * r; g.lineCap = 'round'; g.beginPath(); g.arc(mx, my - 0.16 * r * s, 0.15 * r, Math.PI * (0.5 - 0.3 * s), Math.PI * (0.5 + 0.3 * s)); g.stroke();
+  }
+  g.restore();
+}
+// The life in the original's character: a nod and a small hop on every beat, a lazy tilt, regular blinks,
+// and a squash on landing. Returns mascot options for time t; `extra` overrides per scene.
+const BEAT = 0.5;
+function alive(t, extra = {}) {
+  const ph = (t % BEAT) / BEAT, k = Math.sin(ph * Math.PI);
+  const blinkAt = [0.85, 2.3, 3.6, 5.1, 5.95, 7.7, 9.3, 10.4, 12.2, 13.0, 14.6].some(b => t > b && t < b + 0.09);
+  return Object.assign({ hop: k * 7, tilt: Math.sin(t * Math.PI * 0.9) * 0.05, sway: -Math.cos(t * Math.PI * 0.9) * 0.05, squash: 1 + (1 - k) * 0.012, blink: blinkAt ? 1 : 0 }, extra);
+}
+// Visual mouth gestures alongside the copy: [start, length, openness].
+// The soundtrack contains background music only, with no voice or simulated speech.
+const SPEECH = [
+  [0.62, 0.1, 0.35], [0.74, 0.1, 0.3], [0.86, 0.16, 0.4],                                         // psst…
+  [1.15, 0.16, 0.9], [1.36, 0.12, 0.7], [1.5, 0.16, 0.8], [1.85, 0.12, 0.6], [1.98, 0.22, 1.0],   // Got some-thing to sell?
+  [2.95, 0.14, 0.6], [3.45, 0.14, 0.6], [3.95, 0.16, 0.7],                                         // courses, ebooks, apps
+  [4.58, 0.12, 0.7], [4.72, 0.1, 0.5], [4.84, 0.16, 0.8], [5.05, 0.12, 0.6], [5.18, 0.08, 0.4], [5.28, 0.08, 0.4], [5.38, 0.12, 0.5],
+  [5.7, 0.08, 0.4], [5.8, 0.22, 0.9], [6.15, 0.08, 0.5], [6.26, 0.12, 0.8], [6.4, 0.18, 0.7],      // Pennyflow turns it into a store in minutes
+  [11.3, 0.18, 0.9], [11.75, 0.12, 0.7], [11.9, 0.16, 0.8], [12.25, 0.14, 0.8], [12.55, 0.12, 0.8], [12.68, 0.12, 0.6],
+  [13.05, 0.12, 0.6], [13.2, 0.24, 1.0]                                                            // You create. We handle the flow.
+];
+function mouth(t) {
+  let m = 0;
+  for (const [a, d, k] of SPEECH) {
+    if (t < a - 0.04 || t > a + d + 0.08) continue;
+    const e = t < a ? (t - a + 0.04) / 0.04 : t < a + d ? 1 - 0.35 * Math.sin((t - a) / d * Math.PI * 2) ** 2 : 1 - (t - a - d) / 0.08;
+    m = Math.max(m, k * clamp(e));
+  }
+  return m;
+}
+// talking adds a nod to whatever the scene's pose is
+function talking(t, o) { const m = mouth(t); return Object.assign({}, o, { open: Math.max(o.open || 0, m), hop: (o.hop || 0) + m * 6, tilt: (o.tilt || 0) + m * 0.04 * Math.sin(t * 17) }); }
+// an extra hop with a squash on landing, starting at `at`
+function jump(t, at, h = 36) { const u = seg(t, at, at + 0.42); if (u <= 0 || u >= 1) return { hop: 0, squash: 1 }; return { hop: Math.sin(u * Math.PI) * h, squash: u > 0.8 ? 1 + (1 - Math.abs(u - 0.9) * 10) * 0.08 : 1 - Math.sin(u * Math.PI) * 0.05 }; }
+function merge(a, b) { return Object.assign({}, a, { hop: (a.hop || 0) + b.hop, squash: (a.squash || 1) * b.squash }); }
+
+/* ---------- product objects (isometric, grey) ---------- */
+function iso(g, x, y, w, d, h, top, left, right) {
+  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+  const p = (a, b, z) => [x + (a - b) * c, y + (a + b) * s - z];
+  const face = (pts, v) => { g.fillStyle = grey(v); g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); };
+  face([p(0, 0, h), p(w, 0, h), p(w, d, h), p(0, d, h)], top);
+  face([p(0, d, h), p(w, d, h), p(w, d, 0), p(0, d, 0)], left);
+  face([p(w, 0, h), p(w, d, h), p(w, d, 0), p(w, 0, 0)], right);
+}
+function isoQuad(g, x, y, pts, v) {
+  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+  g.fillStyle = grey(v); g.beginPath(); pts.forEach(([a, b, z], i) => { const px = x + (a - b) * c, py = y + (a + b) * s - z; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); g.fill();
+}
+
+/* ---------- Helm objects (grey values; the halftone pass turns them into dots) ---------- */
+function invoiceObj(g, x, y, k) {
+  const W = 120 * k, D = 150 * k, H = 8 * k, ox = x + 13 * k, oy = y - 60 * k;
+  iso(g, ox + 12 * k, oy + 12 * k, W, D, H, 200, 96, 146);
+  iso(g, ox, oy - 8 * k, W, D, H, 244, 124, 172);
+  for (let i = 0; i < 4; i++) {
+    const b0 = 22 * k + i * 30 * k, a1 = i === 3 ? W * 0.55 : W - 16 * k;
+    isoQuad(g, ox, oy - 8 * k, [[16 * k, b0, H], [a1, b0, H], [a1, b0 + 9 * k, H], [16 * k, b0 + 9 * k, H]], i === 0 ? 70 : 150);
+  }
+}
+function clockObj(g, x, y, k) {
+  const R = 96 * k;
+  g.fillStyle = grey(70); g.beginPath(); g.arc(x, y + 10 * k, R, 0, TAU); g.fill();
+  g.fillStyle = shade(g, x, y, R, [[0, 255], [0.7, 238], [1, 196]]); g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill();
+  g.strokeStyle = grey(34); g.lineWidth = 9 * k; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke();
+  g.lineCap = 'round'; g.strokeStyle = grey(70); g.lineWidth = 4 * k;
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12; g.beginPath(); g.moveTo(x + Math.cos(a) * R * 0.78, y + Math.sin(a) * R * 0.78); g.lineTo(x + Math.cos(a) * R * 0.9, y + Math.sin(a) * R * 0.9); g.stroke(); }
+  g.strokeStyle = grey(16); g.lineWidth = 8 * k;
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - R * 0.62); g.stroke();
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x + R * 0.36, y + R * 0.2); g.stroke();
+  g.fillStyle = grey(16); g.beginPath(); g.arc(x, y, 9 * k, 0, TAU); g.fill();
+}
+function coinsObj(g, x, y, k) {
+  const stack = (cx, cy, n, rw) => {
+    for (let i = 0; i < n; i++) {
+      const yy = cy - i * 20 * k;
+      g.fillStyle = grey(138); g.beginPath(); g.ellipse(cx, yy + 20 * k, rw, rw * 0.42, 0, 0, TAU); g.fill();
+      g.fillStyle = grey(162); g.fillRect(cx - rw, yy, 2 * rw, 20 * k);
+      g.fillStyle = grey(236); g.beginPath(); g.ellipse(cx, yy, rw, rw * 0.42, 0, 0, TAU); g.fill();
+      g.strokeStyle = grey(176); g.lineWidth = 3 * k; g.beginPath(); g.ellipse(cx, yy, rw * 0.7, rw * 0.28, 0, 0, TAU); g.stroke();
+    }
+  };
+  stack(x - 44 * k, y + 20 * k, 5, 58 * k);
+  stack(x + 50 * k, y + 52 * k, 3, 58 * k);
+}
+const OBJECTS = [invoiceObj, clockObj, coinsObj];
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/* ---------- frame chrome ---------- */
+// Reels and TikTok cover the top bar, the caption band and the right-hand buttons: key content stays inside SAFE.
+const SAFE = { l: 72, r: 950, w: 878, t: 250, b: 1520 };
+const SUB = '#6E6E6E';
+function hud(t, label, color) {
+  txt('// ' + label, SAFE.l, 270, 24, F.mono, color);
+  const fr = Math.floor((t % 1) * 60), sec = Math.floor(t);
+  txt(`${CFG.brand.toUpperCase()}  00:00:${String(sec).padStart(2, '0')}:${String(fr).padStart(2, '0')}`, SAFE.r, 270, 24, F.mono, color, 'right');
+}
+
+/* ============ 01 — hook (0 – 2.45 s) ============ */
+const HOOK = { s: 164, y1: 490, y2: 650, y3: 830, big: 214 };
+function hook(t) {
+  ctx.fillStyle = CFG.white; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  const x = t < 0.4 ? lerp(1420, 620, EZ.o3(seg(t, 0, 0.4))) : lerp(620, 700, EZ.io3(seg(t, 0.4, 2.2)));
+  const land = seg(t, 0.36, 0.62), landing = { hop: 0, squash: 1 + Math.sin(land * Math.PI) * 0.09 * (1 - land) };
+  const curious = EZ.io3(seg(t, 1.1, 1.35)) * (1 - EZ.io3(seg(t, 1.85, 2.05)));
+  const look = t < 0.55 ? -0.7 : t < 1.1 ? -0.3 : -0.4, up = -0.25 - 0.3 * seg(t, 1.1, 1.3);
+  halftone(g => mascot(g, talking(t, merge(merge(alive(t, { x, y: 1340, r: 300, look, lookY: up, smile: t > 2.0 ? 1 : 0.75, eyes: t > 2.05 && t < 2.4 ? 'happy' : 'open', tilt: -0.14 * curious + 0.08 * EZ.o3(seg(t, 2.0, 2.2)) }), landing), jump(t, 2.02, 34)))));
+  const bub = EZ.back(seg(t, 0.55, 0.75)) * (1 - seg(t, 1.4, 1.55));
+  if (bub > 0) {
+    const s = ['p', 'ps', 'pss', 'psst', 'psst…'][Math.min(4, Math.floor(seg(t, 0.6, 1.05) * 5))];
+    ctx.save(); ctx.translate(x - 420, 1120); ctx.scale(bub * 1.45, bub * 1.45);
+    box(-160, -38, 250, 76, 38, '#fff', CFG.ink, 2.5);
+    ctx.beginPath(); ctx.moveTo(84, -6); ctx.quadraticCurveTo(118, 26, 150, 30); ctx.quadraticCurveTo(108, 34, 74, 18); ctx.strokeStyle = CFG.ink; ctx.lineWidth = 2.5; ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    txt(s, -132, 11, 30, F.sans, CFG.ink, 'left', 1, 500); ctx.restore();
+  }
+  txt('// for freelancers', SAFE.l, 340, 32, F.mono, SUB, 'left', seg(t, 1.0, 1.2));
+  const S = HOOK.s;
+  rise('Invoice', SAFE.l, HOOK.y1, S, F.sans, CFG.ink, seg(t, 1.15, 1.4), 600);
+  rise('sent.', SAFE.l, HOOK.y2, S, F.sans, CFG.ink, seg(t, 1.45, 1.7), 600);
+  rise('Is it', SAFE.l, HOOK.y3, S, F.sans, CFG.ink, seg(t, 1.85, 2.05), 600);
+  const sx = SAFE.l + tw('Is it ', S, F.sans, 600);
+  const big = Math.min(HOOK.big, HOOK.big * (SAFE.r - sx) / tw('yours?', HOOK.big, F.ital)), yw = tw('yours?', big, F.ital);
+  const sp = EZ.back(seg(t, 1.98, 2.18));
+  if (sp > 0) { ctx.save(); ctx.translate(sx, HOOK.y3); ctx.scale(sp, sp); txt('yours?', 0, 0, big, F.ital, CFG.blue); ctx.restore(); }
+  const ul = EZ.o3(seg(t, 2.08, 2.3));
+  if (ul > 0) { ctx.save(); ctx.strokeStyle = CFG.blue; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); const w = yw * 0.9;
+    for (let k = 0; k <= 24 * ul; k++) { const u = k / 24, px = sx + 10 + u * w, py = HOOK.y3 + 44 + Math.sin(u * Math.PI) * -8 + u * 4; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); ctx.restore(); }
+  // the question mark's dot swells into the blue of the next scene
+  const wipe = EZ.i3(seg(t, 2.2, 2.45));
+  if (wipe > 0) { const R = 30 + wipe * 2400; [[1.12, 0.25], [1.05, 0.5], [1, 1]].forEach(([k, a]) => { ctx.globalAlpha = a; dot(sx + yw - 6, HOOK.y3 - 20, R * k, CFG.blue); }); ctx.globalAlpha = 1; }
+  hud(t, '01 — hook', '#8A8A8A');
+}
+
+/* ============ 02 — pipeline (2.45 – 4.7 s) ============ */
+const CARDS = [['expected', 'Expected', 'Invoiced, not confirmed', 'Counts: no'], ['pending', 'Pending', 'Confirmed, in transit', 'Counts: no'], ['received', 'Received', 'Money in hand', 'Counts: yes']];
+const CARD = { x: SAFE.l, y0: 306, w: SAFE.w, h: 292, gap: 22 };
+function productCard(i, x, y, k, a, rot) {
+  const [tag, title, sub, chip] = CARDS[i], yes = i === 2;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x + CARD.w / 2, y + CARD.h / 2); ctx.rotate(rot); ctx.scale(k, k); ctx.translate(-CARD.w / 2, -CARD.h / 2);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12; box(0, 0, CARD.w, CARD.h, 28, '#fff'); ctx.restore();
+  halftone(g => OBJECTS[i](g, 150, 150, 0.78));
+  txt('// ' + tag, 300, 56, 24, F.mono, SUB); txt('0' + (i + 1), CARD.w - 32, 56, 24, F.mono, SUB, 'right');
+  txt(title, 300, 142, 76, F.sans, CFG.ink, 'left', 1, 600); txt(sub, 300, 190, 26, F.mono, SUB);
+  box(300, 216, 214, 50, 25, yes ? CFG.blue : '#F0F0F0'); txt(chip, 300 + 107, 250, 24, F.mono, yes ? '#fff' : '#5E5E5E', 'center');
+  ctx.restore();
+}
+function cards(t) {
+  ctx.fillStyle = CFG.blue; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  const up = EZ.o3(seg(t, 2.4, 2.8));
+  const pops = [2.95, 3.45, 3.95].map(a => seg(t, a, a + 0.28));
+  const gaze = pops.reduce((n, p, i) => p > 0 ? i : n, -1);
+  const latest = Math.max(0, gaze), hopNow = gaze >= 0 ? jump(t, [2.95, 3.45, 3.95][latest], 26) : { hop: 0, squash: 1 };
+  halftone(g => mascot(g, talking(t, merge(alive(t, { x: 560, y: lerp(2300, 1490, up), r: 210, look: -0.1 + latest * 0.1, lookY: -0.75 + latest * 0.15, smile: 0.85, eyes: t > 4.05 && t < 4.35 ? 'happy' : 'open', open: t > 4.05 && t < 4.35 ? 0.5 : 0 }), hopNow))), [17, 17, 17], [255, 255, 255]);
+  pops.forEach((p, i) => { if (p > 0) productCard(i, CARD.x, CARD.y0 + i * (CARD.h + CARD.gap) + (1 - EZ.o3(p)) * 60, lerp(0.62, 1, EZ.back(p)), clamp(p * 3), (1 - EZ.o3(p)) * 0.05); });
+  hud(t, t < 2.6 ? '01 — hook' : '02 — pipeline', 'rgba(255,255,255,.75)');
+}
+
+/* ============ 03 — the app (4.45 – 7.1 s) ============ */
+// the phone runs off the bottom edge; everything that matters on it ends above the caption band
+const PHONE = { x: 110, y: 540, w: 760, h: 1420 };
+const PIPE = [['Expected', '72,000', 'Not yet'], ['Pending', '36,000', 'Not yet'], ['Received', '61,000', 'Counts']];
+function phone(t) {
+  const P = PHONE, enter = EZ.o3(seg(t, 4.5, 4.95));
+  ctx.save(); ctx.translate(P.x + P.w / 2, P.y + P.h / 2 + (1 - enter) * 500); ctx.rotate((1 - enter) * 0.16); ctx.translate(-P.w / 2, -P.h / 2);
+  box(0, 0, P.w, P.h, 84, CFG.ink); rr(ctx, 12, 12, P.w - 24, P.h - 24, 72); ctx.save(); ctx.clip();
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, P.w, P.h); ctx.fillStyle = CFG.blue; ctx.fillRect(0, 0, P.w, 450);
+  txt('9:41', 70, 66, 30, F.sans, '#fff', 'left', 1, 600); box(P.w / 2 - 88, 26, 176, 46, 23, CFG.ink);
+  box(P.w - 118, 46, 54, 24, 7, null, '#fff', 2.5); ctx.fillStyle = '#fff'; ctx.fillRect(P.w - 113, 51, 36, 14);
+  // brand and offline chips
+  const chipA = seg(t, 5.0, 5.2);
+  box(36, 100, 160, 60, 30, 'rgba(255,255,255,.18)'); txt('Helm', 116, 142, 34, F.serif, '#fff', 'center', chipA);
+  box(P.w - 216, 100, 180, 60, 30, 'rgba(255,255,255,.18)'); dot(P.w - 186, 130, 8, '#fff'); txt('Offline', P.w - 166, 139, 24, F.mono, '#fff', 'left', chipA);
+  // the hero number, counting up
+  txt('SAFE TO SPEND', P.w / 2, 214, 26, F.mono, '#fff', 'center', 0.9 * seg(t, 5.1, 5.3));
+  const cnt = EZ.o3(seg(t, 5.2, 5.95)), bw = tw('BDT ', 36, F.mono), nw = tw('43,850', 132, F.sans, 600), x0 = (P.w - bw - nw) / 2;
+  txt('BDT', x0, 326, 36, F.mono, 'rgba(255,255,255,.85)', 'left', seg(t, 5.2, 5.4)); txt(fmt(43850 * cnt), x0 + bw, 326, 132, F.sans, '#fff', 'left', seg(t, 5.2, 5.4), 600);
+  const press = 1 - 0.06 * Math.sin(seg(t, 6.68, 6.86) * Math.PI), pa = EZ.back(seg(t, 5.8, 6.0));
+  if (pa > 0) { ctx.save(); ctx.translate(P.w / 2, 392); ctx.scale(press * pa, press * pa); box(-160, -36, 320, 72, 36, '#fff'); txt('See breakdown', 0, 11, 30, F.sans, CFG.blue, 'center', 1, 600); ctx.restore(); }
+  // the income pipeline
+  txt('Income pipeline', 40, 512, 38, F.sans, CFG.ink, 'left', seg(t, 4.75, 4.9), 600); txt('illustrative', P.w - 40, 512, 24, F.mono, SUB, 'right', seg(t, 4.75, 4.9));
+  PIPE.forEach(([name, amt, chip], i) => {
+    const p = EZ.o3(seg(t, 4.78 + i * 0.14, 5.08 + i * 0.14)); if (p <= 0) return;
+    const y = 540 + i * 134, yes = i === 2; ctx.save(); ctx.globalAlpha = p; ctx.translate((1 - p) * -260, 0);
+    box(40, y, 120, 120, 18, '#fff', CFG.line, 2);
+    halftone(g => OBJECTS[i](g, 100, y + 60, 0.44));
+    txt(name, 184, y + 54, 36, F.sans, CFG.ink, 'left', 1, 600); txt('BDT ' + amt, 184, y + 96, 26, F.mono, SUB);
+    box(P.w - 40 - 150, y + 34, 150, 52, 26, yes ? CFG.blue : '#F0F0F0'); txt(chip, P.w - 40 - 75, y + 69, 24, F.mono, yes ? '#fff' : '#5E5E5E', 'center');
+    ctx.restore();
+  });
+  txt('Only received income counts', P.w / 2, 968, 26, F.mono, SUB, 'center', seg(t, 5.3, 5.5));
+  ctx.restore(); ctx.restore();
+  // the click ripple and the cursor (stage coordinates)
+  const bx = P.x + P.w / 2, by = P.y + 392, rp = seg(t, 6.74, 7.05);
+  if (rp > 0 && rp < 1) { ctx.save(); ctx.globalAlpha = 1 - rp; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(bx, by, 30 + rp * 110, 0, TAU); ctx.stroke(); ctx.restore(); }
+  const cin = EZ.io3(seg(t, 6.25, 6.66));
+  if (t > 6.2) cursor(lerp(900, bx + 4, cin), lerp(1500, by + 6, cin), 1.35 * (1 - 0.15 * Math.sin(seg(t, 6.68, 6.86) * Math.PI)));
+}
+function cursor(x, y, k = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * 1.5, k * 1.5); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 26); ctx.lineTo(7, 20); ctx.lineTo(12, 31); ctx.lineTo(17, 29); ctx.lineTo(12, 18); ctx.lineTo(21, 18); ctx.closePath();
+  ctx.fillStyle = CFG.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function app(t) {
+  ctx.fillStyle = CFG.white; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  txt(CFG.brand, SAFE.l, 370, 72, F.serif, CFG.ink, 'left', EZ.o3(seg(t, 4.55, 4.8)));
+  rise('shows you', SAFE.l + tw(CFG.brand + ' ', 72, F.serif), 370, 66, F.sans, SUB, seg(t, 5.05, 5.3), 400);
+  // one line, sized once so "one number to spend." always fits the safe width
+  const S0 = 88, I0 = 134, a = tw('one number ', S0, F.sans, 600), b = tw('to ', S0, F.sans, 600), c = tw('spend.', I0, F.ital), fit = Math.min(1, SAFE.w / (a + b + c)), S = S0 * fit, I = I0 * fit;
+  rise('one number', SAFE.l, 490, S, F.sans, CFG.ink, seg(t, 5.7, 5.95), 600);
+  rise('to', SAFE.l + a * fit, 490, S, F.sans, CFG.ink, seg(t, 6.15, 6.3), 600);
+  const mp = EZ.back(seg(t, 6.25, 6.45));
+  if (mp > 0) { ctx.save(); ctx.translate(SAFE.l + (a + b) * fit, 490); ctx.scale(mp, mp); txt('spend.', 0, 0, I, F.ital, CFG.blue); ctx.restore(); }
+  const up = EZ.o3(seg(t, 4.6, 4.95)), happy = t > 6.78 && t < 7.1;
+  halftone(g => mascot(g, talking(t, merge(alive(t, { x: 985, y: lerp(2200, 1600, up), r: 150, look: -0.75, lookY: -0.5, smile: 0.9, open: happy ? 0.75 : 0, eyes: happy ? 'happy' : 'open', tilt: happy ? -0.12 : undefined }), jump(t, 6.78, 40)))));
+  phone(t);
+  hud(t, '03 — one number', '#8A8A8A');
+}
+
+/* ============ 04 — breakdown (7.05 – 11.2 s) ============ */
+const BOARD = { x: SAFE.l, w: SAFE.w, sumY: 296, sumH: 744, bufY: 1056, bufH: 156, chipY: 1228, noteY: 1322, stampX: 511, stampY: 1426 };
+const RESULT = { y: 790, h: 228 };
+function card(x, y, w, h, label, a, extra) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a;
+  box(x, y, w, h, 26, '#fff', CFG.line, 2); txt('// ' + label, x + 28, y + 44, 24, F.mono, SUB);
+  if (extra) extra(); ctx.restore();
+}
+function badge(x, y, p) { if (p <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(EZ.back(p) * 1.3, EZ.back(p) * 1.3); dot(0, 0, 17, CFG.blue); check(0, 1, 15, '#fff', 3.5); ctx.restore(); }
+const SUMS = [['Received', 'money in hand', 61000, 7.5, ''], ['Fixed costs', 'rent and bills', 8000, 8.4, '-'], ['Safety buffer', '10% of received', 6100, 9.0, '-'], ['Estimated tax', 'set aside', 3050, 9.4, '-']];
+function bento(t) {
+  ctx.fillStyle = CFG.paper; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  const fade = i => EZ.o3(seg(t, 7.32 + i * 0.07, 7.6 + i * 0.07));
+  const B = BOARD, lx = B.x, lw = B.w;
+  // the mascot watches from under the board and reacts to the stamp
+  const rx0 = EZ.o3(seg(t, 7.4, 7.8)), hit = t > 10.75 && t < 11.15;
+  halftone(g => mascot(g, merge(alive(t, { x: 770, y: lerp(2200, 1700, rx0), r: 160, look: -0.45, lookY: -0.6, smile: 0.85, open: hit ? 0.6 : Math.max(0, Math.sin(t * 13)) * 0.45 * (t < 9.9 ? 1 : 0), eyes: hit ? 'happy' : 'open' }), jump(t, 10.72, 44))));
+  // the Safe-to-Spend sum, one tall column
+  card(lx, B.sumY, lw, B.sumH, 'safe-to-spend', 1, () => {
+    SUMS.forEach(([a, b, v, at, sg], i) => {
+      const y = 396 + i * 104, p = seg(t, at, at + 0.22), c = EZ.o3(seg(t, at, at + 0.4)); if (p <= 0) return;
+      txt(a, lx + 28, y, 40, F.sans, CFG.ink, 'left', p, 600); txt(b, lx + 28, y + 36, 24, F.mono, SUB, 'left', p);
+      txt(sg + fmt(v * c), lx + lw - 28, y + 10, 50, F.mono, sg ? '#5E5E5E' : CFG.ink, 'right', p);
+      if (i < 3) { ctx.save(); ctx.globalAlpha *= p; ctx.fillStyle = CFG.line; ctx.fillRect(lx + 28, y + 56, lw - 56, 2); ctx.restore(); }
+    });
+    ctx.save(); ctx.globalAlpha *= seg(t, 9.5, 9.7); ctx.fillStyle = CFG.ink; ctx.fillRect(lx + 28, 768, lw - 56, 3); ctx.restore();
+    box(lx + 28, RESULT.y, lw - 56, RESULT.h, 22, CFG.blue);
+    txt('SAFE TO SPEND', lx + lw / 2, RESULT.y + 50, 26, F.mono, '#fff', 'center', 0.9);
+    const r = EZ.o3(seg(t, 9.9, 10.55)), ny = RESULT.y + 154;
+    if (r <= 0) txt('—', lx + lw / 2, ny, 112, F.sans, '#fff', 'center', 1, 600);
+    else {
+      const bw = tw('BDT ', 36, F.mono), nw = tw('43,850', 112, F.sans, 600), x0 = lx + lw / 2 - (bw + nw) / 2;
+      txt('BDT', x0, ny, 36, F.mono, 'rgba(255,255,255,.85)'); txt(fmt(43850 * r), x0 + bw, ny, 112, F.sans, '#fff', 'left', 1, 600);
+    }
+    txt('not your total balance', lx + lw / 2, RESULT.y + 202, 24, F.mono, '#fff', 'center', 0.85 * seg(t, 10.1, 10.3));
+  });
+  // the adjustable safety buffer (5%–30%)
+  card(lx, B.bufY, lw, B.bufH, 'safety buffer', fade(3), () => {
+    const pv = EZ.io3(seg(t, 8.6, 9.2)), pct = lerp(5, 10, pv), by = B.bufY;
+    txt(Math.round(pct) + '%', lx + 28, by + 126, 76, F.sans, CFG.ink, 'left', 1, 600);
+    const x0 = lx + 250, x1 = lx + lw - 60, kx = lerp(x0, x1, (pct - 5) / 25);
+    ctx.fillStyle = '#DCDCDC'; ctx.fillRect(x0, by + 72, x1 - x0, 6); ctx.fillStyle = CFG.blue; ctx.fillRect(x0, by + 72, kx - x0, 6);
+    dot(kx, by + 75, 19, CFG.blue); dot(kx, by + 75, 8, '#fff');
+    txt('5%', x0, by + 130, 24, F.mono, SUB, 'center'); txt('30%', x1, by + 130, 24, F.mono, SUB, 'center');
+  });
+  // the trust chips
+  let cx = lx; ['Offline-first', 'PIN lock', 'Audit log', 'CSV export'].forEach((s, i) => {
+    const p = EZ.back(seg(t, 9.55 + i * 0.1, 9.75 + i * 0.1)), w = tw(s, 22, F.mono) + 62;
+    if (p > 0) { ctx.save(); ctx.translate(cx + w / 2, B.chipY + 28); ctx.scale(p, p); box(-w / 2, -28, w, 56, 28, '#fff', CFG.line, 2); txt(s, -w / 2 + 18, 8, 22, F.mono, CFG.ink); check(w / 2 - 22, 0, 12, CFG.blue, 2.5); ctx.restore(); }
+    cx += w + 12;
+  });
+  [[lx + lw - 38, B.sumY + 36], [lx + lw - 38, B.bufY + 36]].forEach(([x, y], i) => badge(x, y, seg(t, 10.72 + i * 0.04, 10.9 + i * 0.04)));
+  txt('// illustrative amounts, BDT', lx, B.noteY, 24, F.mono, SUB, 'left', seg(t, 7.6, 7.9));
+  // SAFE TO SPEND — stamped under the total, clear of the figures
+  const st = seg(t, 10.55, 10.85);
+  if (st > 0) {
+    const k = lerp(2.8, 1, EZ.expo(st)), ring = EZ.o3(seg(t, 10.62, 11.15));
+    ctx.save(); ctx.globalAlpha = 0.55 * (1 - seg(t, 11.05, 11.2)); ctx.strokeStyle = CFG.blue; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(B.stampX, B.stampY, 220 + ring * 460, 0, TAU); ctx.stroke(); ctx.restore();
+    const echo = st < 1 ? 4 : 0;
+    for (let e = echo; e >= 0; e--) {
+      ctx.save(); ctx.globalAlpha = e ? 0.16 : 1; ctx.translate(B.stampX, B.stampY); ctx.rotate(-0.05); ctx.scale(k * (1 + e * 0.06 * (1 - st)), k * (1 + e * 0.06 * (1 - st)));
+      const w = tw('Safe to spend.', 118, F.ital) + 64;
+      box(-w / 2, -70, w, 128, 26, 'rgba(255,255,255,.92)', CFG.blue, 6); txt('Safe to spend.', 0, 26, 118, F.ital, CFG.blue, 'center'); ctx.restore();
+    }
+  }
+  hud(t, '04 — safe to spend', '#8A8A8A');
+}
+
+/* ============ 05 — flow (11.2 – 13.35 s) ============ */
+const FLOW = { y1: 520, y2: 730, y3: 900, fs: 150, big: 206, safe: 200 };
+function flowWordX() { return SAFE.l + tw("what's ", FLOW.fs, F.sans, 600); }
+function flow(t) {
+  ctx.fillStyle = CFG.black; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  const grin = t > 12.85, L = FLOW;
+  halftone(g => mascot(g, talking(t, merge(alive(t, { x: 640, y: 1440, r: 250, look: -0.2, lookY: -0.6, smile: 0.9, wink: t < 11.5, open: grin ? 0.45 : 0, eyes: grin ? 'happy' : 'open' }), jump(t, 12.85, 34)))), [6, 6, 6], [255, 255, 255]);
+  rise('You', SAFE.l, L.y1, 170, F.sans, '#fff', seg(t, 11.3, 11.55), 600);
+  const cp = EZ.o3(seg(t, 11.75, 12.0));
+  if (cp > 0) txt('earn.', SAFE.l + tw('You ', 170, F.sans, 600) + (1 - cp) * 60, L.y1, L.big, F.ital, '#fff', 'left', cp);
+  const we = EZ.back(seg(t, 12.25, 12.5));
+  if (we > 0) { ctx.save(); ctx.translate(SAFE.l, L.y2); ctx.rotate((1 - we) * -0.25); txt('We', 0, (1 - we) * 40, L.fs, F.sans, CFG.soft, 'left', clamp(we), 600); ctx.restore(); }
+  const hx = SAFE.l + tw('We ', L.fs, F.sans, 600);
+  rise('show', hx, L.y2, L.fs, F.sans, CFG.soft, seg(t, 12.55, 12.78), 600);
+  const th = EZ.back(seg(t, 13.05, 13.22));
+  if (th > 0) txt("what's", SAFE.l, L.y3 - (1 - th) * 50, L.fs, F.sans, CFG.soft, 'left', clamp(th), 600);
+  if (t > 12.8 && t < 13.05 && (t * 6 % 1) < 0.5) { ctx.fillStyle = CFG.soft; ctx.fillRect(SAFE.l, L.y3 - 20, 24, 8); }
+  const fp = seg(t, 13.12, 13.3);
+  if (fp > 0) { const k = EZ.back(fp); ctx.save(); ctx.translate(flowWordX(), L.y3 + (1 - k) * 150); ctx.scale(lerp(0.4, 1, k), lerp(0.4, 1, k) * (1 + 0.12 * Math.sin(fp * Math.PI))); txt('safe.', 0, 0, L.safe, F.ital, CFG.blue, 'left', clamp(fp * 3)); ctx.restore(); }
+  hud(t, '05 — what’s safe', '#8A8A8A');
+}
+
+/* ============ 06 — the wordmark (13.3 – 15 s) ============ */
+const WORD = { y: 880, size: 300, cx: 540 };
+function endCard(t) {
+  ctx.fillStyle = CFG.white; ctx.fillRect(0, 0, CFG.w, CFG.h);
+  const CX = WORD.cx, full = tw(CFG.brand, WORD.size, F.serif), x0 = CX - full / 2, stem = CFG.brand.slice(0, -1), tail = CFG.brand.slice(-1);
+  const peek = EZ.back(seg(t, 13.88, 14.04)), up = EZ.back(seg(t, 14.06, 14.26));
+  if (peek > 0) halftone(g => mascot(g, alive(t, { x: x0 + full - 92, y: lerp(WORD.y + 26, WORD.y - 184, peek) - up * 120, r: 190, body: false, look: 0.15, smile: 1, wink: t > 14.45 && t < 14.8, tilt: 0.1 * Math.sin(seg(t, 14.2, 15) * Math.PI) })));
+  // "safe." travels to centre stage, grows, then turns into the wordmark's last letter with a pop
+  const go = EZ.o3(seg(t, 13.3, 13.44)), morph = EZ.io3(seg(t, 13.48, 13.6)), pop = seg(t, 13.56, 13.8);
+  const tailX = x0 + tw(stem, WORD.size, F.serif);
+  const fx = lerp(lerp(flowWordX(), tailX - 60, go), tailX, morph), fy = lerp(lerp(FLOW.y3, WORD.y + 20, go), WORD.y, morph), fs = lerp(lerp(FLOW.safe, 230, go), WORD.size, morph);
+  if (morph < 1) txt('safe.', fx, fy, fs, F.ital, CFG.blue, 'left', 1 - morph);
+  if (morph > 0) {
+    const k = pop > 0 ? 1 + 0.22 * Math.sin(pop * Math.PI) * (1 - pop) * 2 : 1, cxw = tailX + tw(tail, WORD.size, F.serif) / 2;
+    ctx.save(); ctx.translate(cxw, WORD.y); ctx.scale(k, k); ctx.translate(-cxw, -WORD.y); txt(tail, tailX, WORD.y, WORD.size, F.serif, CFG.ink, 'left', morph); ctx.restore();
+  }
+  let x = x0;
+  [...stem].forEach((ch, i) => {
+    const p = seg(t, 13.48 + i * 0.06, 13.7 + i * 0.06), w = tw(ch, WORD.size, F.serif);
+    if (p > 0) { ctx.save(); ctx.translate(x + w / 2, WORD.y - (1 - EZ.back(p)) * 120); ctx.rotate((1 - EZ.o3(p)) * (i % 2 ? 0.4 : -0.4)); txt(ch, 0, 0, WORD.size, F.serif, CFG.ink, 'center', clamp(p * 2)); ctx.restore(); }
+    x += w;
+  });
+  const tg = seg(t, 13.85, 14.1), lead = 'for ', lw = tw(lead, 56, F.sans, 400), dw = tw('freelancers.', 84, F.ital);
+  txt('Safe-to-spend clarity', CX, 990, 56, F.sans, SUB, 'center', tg, 400);
+  txt(lead, CX - (lw + dw) / 2, 1078, 56, F.sans, SUB, 'left', tg, 400); txt('freelancers.', CX - (lw + dw) / 2 + lw, 1078, 84, F.ital, CFG.ink, 'left', tg);
+  const bt = EZ.back(seg(t, 14.15, 14.4)), bwid = 560;
+  if (bt > 0) { ctx.save(); ctx.translate(CX, 1206); ctx.scale(bt, bt); box(-bwid / 2, -56, bwid, 112, 56, CFG.blue); txt('Get it on GitHub', 0, 16, 44, F.sans, '#fff', 'center', 1, 600); ctx.restore(); }
+  txt(CFG.repo, CX, 1316, 34, F.mono, SUB, 'center', seg(t, 14.3, 14.5));
+  const ft = seg(t, 14.45, 14.7);
+  txt('Flutter  ·  offline-first  ·  PIN lock', CX, 1418, 26, F.mono, SUB, 'center', ft);
+  txt('audit log  ·  CSV export', CX, 1462, 26, F.mono, SUB, 'center', ft);
+}
+
+/* ---------- transitions and the frame ---------- */
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  if (t < 2.45) hook(t);
+  else if (t < 4.45) cards(t);
+  else if (t < 4.72) {
+    const k = EZ.io3(seg(t, 4.45, 4.72));
+    ctx.save(); ctx.translate(k * CFG.w, 0); cards(t); ctx.restore();
+    for (let e = 2; e >= 0; e--) { ctx.save(); ctx.globalAlpha = e ? 0.25 : 1; ctx.translate((k - 1) * CFG.w - e * 90 * (1 - k), 0); app(t); ctx.restore(); }
+  }
+  else if (t < 6.95) app(t);
+  else if (t < 7.45) {
+    // whip out of the app, then the camera pulls out of the Safe-to-Spend result
+    if (t < 7.08) { const k = EZ.i3(seg(t, 6.95, 7.08)); for (let e = 2; e >= 0; e--) { ctx.save(); ctx.globalAlpha = e ? 0.3 : 1; ctx.translate(-k * 600 - e * 80 * k, 0); app(t); ctx.restore(); } }
+    else {
+      const k = EZ.expo(seg(t, 7.08, 7.45)), s = lerp(16, 1, k), rx = SAFE.l + SAFE.w / 2, ry = RESULT.y + RESULT.h / 2, ax = lerp(CFG.w / 2, rx, k), ay = lerp(CFG.h / 2, ry, k);
+      ctx.fillStyle = CFG.black; ctx.fillRect(0, 0, CFG.w, CFG.h);
+      ctx.save(); ctx.translate(ax, ay); ctx.scale(s, s); ctx.translate(-rx, -ry); bento(t); ctx.restore();
+    }
+  }
+  else if (t < 11.2) bento(t);
+  else if (t < 13.3) flow(t);
+  else {
+    const k = EZ.io3(seg(t, 13.3, 13.42));
+    if (k < 1) {
+      flow(t); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, CFG.w * k + 60, CFG.h); ctx.clip(); endCard(t); ctx.restore();
+      halftone(g => { const gr = g.createLinearGradient(CFG.w * k - 120, 0, CFG.w * k + 60, 0); gr.addColorStop(0, grey(255)); gr.addColorStop(1, grey(0)); g.fillStyle = gr; g.fillRect(CFG.w * k - 120, 0, 180, CFG.h); }, [6, 6, 6], [255, 255, 255]);
+    } else endCard(t);
+  }
+}
+
+/* ---------- master timeline: the only clock ---------- */
+gsap.ticker.lagSmoothing(0);
+const tl = gsap.timeline({ paused: true });
+const clock = { t: 0 };
+tl.to(clock, { t: CFG.duration, duration: CFG.duration, ease: 'none' }, 0);
+tl.eventCallback('onUpdate', () => render(tl.time()));
+window.__timelines = { main: tl };
+render(0);
+Promise.all(['400 10px InterD', '600 10px InterD', '10px FrauncesB', '10px InstrumentI', '10px JBMono'].map(f => document.fonts.load(f))).then(() => render(tl.time()), () => render(tl.time()));
+</script>
+<script>
+// Video export seeks with timeline callbacks suppressed, so the onUpdate
+// drawing also runs from a per-frame loop whenever the timeline time moves.
+(function install() {
+  var tls = window.__timelines;
+  var tl = tls && tls[Object.keys(tls)[0]];
+  if (!tl) { setTimeout(install, 50); return; }
+  var draw = tl.eventCallback('onUpdate');
+  if (!draw) return;
+  var drawnAt = null;
+  tl.eventCallback('onUpdate', function () { drawnAt = tl.time(); return draw.apply(this, arguments); });
+  (function loop() {
+    requestAnimationFrame(loop);
+    var t = tl.time();
+    if (t !== drawnAt) { drawnAt = t; draw(); }
+  })();
+})();
+</script>
+<script>
+// Preview bake: mark ready once the timeline reaches a legible hero frame.
+(function () {
+  var POSTER_AT = 4.3;
+  function check() {
+    var tls = window.__timelines;
+    var tl = tls && tls[Object.keys(tls)[0]];
+    if (tl && tl.time() >= POSTER_AT) { document.documentElement.setAttribute('data-od-preview-ready', 'true'); return; }
+    requestAnimationFrame(check);
+  }
+  requestAnimationFrame(check);
+})();
+</script>
+  <script data-od-motion-source-player="11">
+
+window.__odValidateMotionTimeline = function (root, tl) {
+  var mode = document.querySelector('meta[name="od-motion-output"]');
+  if (!mode || mode.content !== 'video') return null;
+  var seconds = Number(root && root.getAttribute('data-duration'));
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Motion video requires a positive data-duration.';
+  if (!tl || typeof tl.duration !== 'function' || typeof tl.timeScale !== 'function') return 'Motion video requires a registered GSAP timeline.';
+  if (!Number.isFinite(tl.timeScale()) || Math.abs(tl.timeScale() - 1) > 0.000001) return 'Motion video timeScale must be 1. Do not use duration(seconds) to stretch the timeline; author tracks in real seconds.';
+  if (!Number.isFinite(tl.duration()) || Math.abs(tl.duration() - seconds) > 0.001) return 'Motion video timeline duration must equal data-duration. Add a clock tween at time 0 for the full duration; do not change playback speed.';
+  if ((typeof tl.repeat === 'function' && tl.repeat() !== 0) || (typeof tl.delay === 'function' && tl.delay() !== 0)) return 'Motion video master timeline must have no repeat or delay.';
+  return null;
+};
+(function () {
+// A render stall is not a request to seek the soundtrack. Only correct drift
+// after fresh, stable samples; explicit transport actions bypass that filter.
+function createMotionAudioSync(audio) {
+  var sampledAt = null, driftSince = null, previousDrift = 0, correctedAt = -Infinity, align = false;
+  return function (target, moving, force) {
+    var now = performance.now(), gap = sampledAt === null ? Infinity : now - sampledAt;
+    sampledAt = now;
+    if (force) { align = true; driftSince = null; }
+    if (align) {
+      if (audio.readyState > 0) {
+        if (Math.abs(audio.currentTime - target) > .01) audio.currentTime = target;
+        align = false; correctedAt = now;
+      }
+      return;
+    }
+    var drift = target - audio.currentTime;
+    if (!moving || audio.paused || audio.seeking || audio.readyState < 3 || gap > 200 || Math.abs(drift) <= .3 || now - correctedAt < 1500) {
+      driftSince = null; previousDrift = drift; return;
+    }
+    if (driftSince === null || drift * previousDrift <= 0 || Math.abs(drift - previousDrift) > .1) driftSince = now;
+    previousDrift = drift;
+    if (now - driftSince >= 750) {
+      audio.currentTime = target; correctedAt = now; driftSince = null;
+    }
+  };
+}
+  function boot() {
+    if (window.__odMotionRender || window.__odMotionSourcePlayer) return;
+    var root = document.querySelector('[data-composition-id][data-duration][data-width][data-height]');
+    var mode = document.querySelector('meta[name="od-motion-output"]');
+    if (!root || (mode && mode.content === 'interactive')) return;
+    window.__odMotionSourcePlayer = true;
+    var width = Number(root.dataset.width), height = Number(root.dataset.height);
+    if (!(width > 0 && height > 0)) return;
+    var hint = document.createElement('output');
+    hint.setAttribute('data-od-motion-status', ''); hint.setAttribute('role', 'status');
+    hint.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:2147483647;padding:6px 10px;border-radius:6px;background:#17191d;color:white;font:13px system-ui;display:none';
+    document.body.appendChild(hint);
+    function notice(text) { hint.textContent = text; hint.style.display = text ? 'block' : 'none'; }
+    var hosted = window.__odMotionPreview === true || new URL(location.href).searchParams.get('odMotionPreview') === '1';
+    var thumbnail = window.__odMotionThumbnail === true || new URL(location.href).searchParams.get('odMotionThumbnail') === '1';
+    var instance = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    var hostMuted = false;
+    var active = !hosted, playing = false, wantsPlay = true, pageActive = true, updateTimer = null;
+    var applyPlayback = function () {};
+    function requestActivity() { window.parent.postMessage({type:'od:motion-preview-request', id:instance, width:width, height:height}, '*'); }
+    function onActivity(event) {
+      var data = event.data;
+      if (!hosted || event.source !== window.parent || !data) return;
+      if (data.type === 'od:motion-preview-probe') { requestActivity(); return; }
+      if (data.type !== 'od:motion-preview-activity' || typeof data.active !== 'boolean' || (data.active && data.id !== instance)) return;
+      hostMuted = data.muted === true;
+      active = data.active; applyPlayback();
+    }
+    window.addEventListener('message', onActivity);
+    var tracks = Array.prototype.map.call(document.querySelectorAll('audio[src]'), function (audio) {
+      audio.pause(); audio.autoplay = false;
+      return { audio: audio, start: Number(audio.dataset.start || 0), duration: Number(audio.dataset.duration), volume: Number(audio.dataset.volume || 1), pending: false, blocked: false, sync: createMotionAudioSync(audio) };
+    });
+    var muted = thumbnail;
+    function syncAudio(time, shouldPlay, force) {
+      tracks.forEach(function (track) {
+        var audio = track.audio, local = time - track.start;
+        if (thumbnail || hostMuted) { audio.muted = true; audio.pause(); return; }
+        var trackActive = local >= 0 && local < track.duration;
+        audio.volume = Math.max(0, Math.min(1, track.volume)); audio.muted = muted;
+        if (!trackActive || !shouldPlay) audio.pause();
+        var target = Math.max(0, Math.min(track.duration, local));
+        track.sync(target, trackActive && shouldPlay, force || (trackActive && shouldPlay && audio.paused && !track.pending && !track.blocked));
+        if (trackActive && shouldPlay && audio.paused && !track.pending && !track.blocked) {
+          track.pending = true;
+          var promise = audio.play();
+          if (promise) promise.catch(function (error) {
+            if (error && error.name === 'AbortError') return;
+            track.blocked = true;
+            notice(error && error.name === 'NotAllowedError' ? '点击画面开启声音' : '音频无法播放，请检查素材');
+          }).finally(function () {
+            track.pending = false;
+            if (hostMuted || !active || !pageActive || !playing || !wantsPlay) audio.pause();
+          });
+          else track.pending = false;
+        }
+      });
+    }
+    var fitStyle = document.createElement('style');
+    fitStyle.textContent = 'html,body{width:100% !important;height:100% !important;margin:0 !important;overflow:hidden !important}';
+    document.head.appendChild(fitStyle);
+    // Only opt-in compositions delegate their root layout to the stage. Legacy
+    // sources keep their own centering contract and deferred fit() callbacks.
+    var rootLayout = {position:'absolute', left:'0', top:'0', width:width+'px', height:height+'px', maxWidth:'none', maxHeight:'none', margin:'0', transform:'none'};
+    var stage = document.createElement('div');
+    root.parentNode.insertBefore(stage, root); stage.appendChild(root);
+    function fit() {
+      if (root.dataset.odMotionLayout === 'stage') Object.keys(rootLayout).forEach(function (key) {
+        var property = key.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });
+        root.style.setProperty(property, rootLayout[key], 'important');
+      });
+      var scale = Math.min(innerWidth / width, Math.max(1, innerHeight) / height);
+      stage.style.cssText = 'position:fixed;width:' + width + 'px;height:' + height + 'px;left:' + ((innerWidth-width*scale)/2) + 'px;top:' + ((innerHeight-height*scale)/2) + 'px;transform-origin:0 0;transform:scale(' + scale + ')';
+    }
+    fit(); window.addEventListener('resize', fit);
+    var started = Date.now();
+    function connect() {
+      if (!stage.isConnected) return;
+      var tl = window.__timelines && window.__timelines[root.dataset.compositionId];
+      if (!tl || typeof tl.seek !== 'function' || typeof tl.play !== 'function' || !(tl.duration() > 0)) {
+        if (Date.now()-started < 15000) { setTimeout(connect, 100); return; }
+        notice('动效未就绪，请检查时间轴或依赖文件');
+        // Late fonts/images may still register the timeline after the notice.
+        // Keep watching while mounted, so a slow load can recover by itself.
+        setTimeout(connect, 1000); return;
+      }
+      notice('');
+      var timingError = window.__odValidateMotionTimeline(root, tl);
+      if (timingError) { tl.pause(); notice(timingError); return; }
+      var duration = tl.duration(), applied = false;
+      applyPlayback = function () {
+        var nextPlaying = active && pageActive && wantsPlay;
+        if (applied && nextPlaying === playing) { syncAudio(tl.time(), playing, false); return; }
+        applied = true;
+        clearTimeout(updateTimer); updateTimer = null;
+        playing = nextPlaying;
+        if (playing) {
+          if (tl.time() >= duration) tl.seek(0, false);
+          tl.play(); syncAudio(tl.time(), true, true); update();
+        } else { tl.pause(); syncAudio(tl.time(), false, false); }
+      };
+      function play() { wantsPlay = true; applyPlayback(); }
+      function pause() { wantsPlay = false; applyPlayback(); }
+      function seek(time) { pause(); tl.seek(Math.max(0, Math.min(duration, Number(time))), false); syncAudio(tl.time(), false, true); }
+      function replay() { seek(0); play(); }
+      window.__odMotionPlayer = {
+        play: play, pause: pause, seek: seek, replay: replay,
+        setMuted: function (value) { muted = thumbnail || !!value; syncAudio(tl.time(), playing, false); },
+        state: function () { return { playing: playing, active: active, time: tl.time(), duration: duration, muted: muted || hostMuted,
+          audio: tracks.map(function (track) { return { paused: track.audio.paused, time: track.audio.currentTime, muted: track.audio.muted, volume: track.audio.volume, blocked: track.blocked }; }) }; }
+      };
+      root.addEventListener('click', function () {
+        var blocked = tracks.some(function (track) { return track.blocked; });
+        if (blocked) { tracks.forEach(function (track) { track.blocked = false; }); notice(''); if (playing) syncAudio(tl.time(), true, true); else play(); }
+        else if (playing) pause(); else play();
+      });
+      tl.seek(0, false); applyPlayback();
+      function update() {
+        if (!stage.isConnected) { active = false; applyPlayback(); return; }
+        if (!active || !pageActive || !playing) return;
+        if (playing && tl.time() >= duration) { tl.seek(0, false); tl.play(); syncAudio(0, true, true); }
+        syncAudio(tl.time(), playing && !tl.paused(), false);
+        updateTimer = setTimeout(update, 33);
+      }
+    }
+    window.addEventListener('pagehide', function () { pageActive = false; applyPlayback(); tracks.forEach(function (track) { track.audio.pause(); }); });
+    window.addEventListener('pageshow', function () {
+      pageActive = true;
+      if (hosted) { active = false; requestActivity(); }
+      applyPlayback();
+    });
+    if (hosted) requestActivity();
+    connect();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once:true}); else boot();
+})();
+</script></body>
+</html>
